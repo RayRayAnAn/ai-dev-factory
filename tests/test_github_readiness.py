@@ -7,7 +7,7 @@ def test_repo_readiness_local_skeleton(client):
     response = client.get("/api/github/repo-readiness")
     assert response.status_code == 200
     body = response.json()
-    assert body["status"] == "repo_ready_not_pushed"
+    assert body["status"] in {"repo_ready_not_pushed", "remote_configured_actions_unverified"}
     assert body["workflow_exists"] is True
     assert sorted(body["jobs"]) == ["backend-tests", "docs-build", "frontend-build", "secret-scan"]
     assert body["ruleset_exists"] is True
@@ -18,8 +18,11 @@ def test_repo_readiness_local_skeleton(client):
         "secret-scan",
     ]
     assert body["required_checks_match"] is True
-    assert body["remote_configured"] is False
-    assert body["remote_names"] == []
+    # A local skeleton may have no remote; a pushed/CI checkout always has origin.
+    if body["remote_configured"]:
+        assert "origin" in body["remote_names"]
+    else:
+        assert body["remote_names"] == []
     assert body["head_commit"]
     assert body["actions_green"] is False
 

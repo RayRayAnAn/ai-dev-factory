@@ -1,4 +1,4 @@
-# AI Dev Factory v0.7.0-dev
+# AI Dev Factory v0.8.0-dev
 
 Local, runnable AI-native multi-agent development control plane staging prototype.
 Hermes Projects+Kanban remains the orchestration/human-gate source of truth; OpenHands is an optional execution backend and defaults off.
@@ -17,7 +17,7 @@ Legacy Vue-CDN bootstrap remains at `/static/app.js` for fallback only.
 ## Build + verify
 
 ```bash
-make test        # pytest: 59 tests; measured coverage >=80 (83.91% local)
+make test        # pytest: 62 tests; measured coverage >=80 (84.22% local)
 make build-web   # Vue3/TS/Vite/Tailwind production bundle
 make build-docs  # VitePress lifecycle docs site at /docs-site/
 make e2e-ui      # Playwright WebKit: 375/390/768 × 7 routes, overflow + JS errors
@@ -26,12 +26,13 @@ make e2e-execution # Playwright WebKit: real Chat SSE + read-only Terminal at 37
 make verify-all
 ```
 
-## Endpoints (v0.7 staging)
+## Endpoints (v0.8 staging)
 
-- `GET /api/health` — version 0.7.0-dev, SQLite health
+- `GET /api/health` — version 0.8.0-dev, SQLite health
 - Projects: `GET/POST/DELETE /api/projects`, `GET /api/projects/{id}`
 - Features: `GET/POST /api/features`, `PATCH /api/features/{id}/status`
 - Feature→Task plan: `POST/GET /api/features/{id}/plan`; deterministic six-role draft, H1/H2 gates explicit, dispatch always not_dispatched (no Hermes task_id).
+- Feature plan gate: `POST /api/features/{id}/plan/H1|H2` with required reviewer_name; records human decisions idempotently, still not_dispatched.
 - Docs lifecycle: `GET/POST /api/docs`, `GET/PATCH /api/docs/{id}`, `PATCH /api/docs/{id}/status` (`draft/review/published`)
 - Workspace: `GET /api/workspace/files|file`, safe-root traversal rejection; `.env`/keys return 403
 - Git: `GET /api/workspace/git?action=status|log|diff`; non-repo returns explicit `git_unavailable`
@@ -55,6 +56,7 @@ make verify-all
 - Model registry verified live: `V4.1-oQ2e local` id=1, key_presence=true without echo; real POST test `127.0.0.1:8000/v1/models` HTTP200, ids V4.1-oQ2e/Qwen38-27B-bf16, latency30ms.
 - Agent registry: six role templates actual; live `dev-ray-local` profile status=unlinked, `spawn_supported=false`, no fake Hermes worker/gateway.
 - Feature→Task plan verified live: `POST /api/features/1/plan` HTTP201 → 6 roles dev-ray/product-manager/dev-master/test-master/code-reviewer/ci-runner; plan v1/v2, H1/H2 pending in draft UI click; `dispatch=not_dispatched`, no task_id field. H1 approval only records reviewer; H2 stays pending.
+- Feature plan gates verified live: `POST /api/features/1/plan/H1` reviewer ray + H2 reviewer review-master → both gates `approved_by_human`, but dispatch still `not_dispatched` and items no task_id. Invalid gate/blank reviewer→422 (`plan_gate_invalid` / `reviewer_name_required`). UI filled reviewer and clicked H1/H2 on feature-1-v3; both approved, zero overflow.
 - Chat SSE is locally verified against V4.1-oQ2e (reasoning+content, thinking_budget). RFC1918 LAN Host allowed; public Host returns 403 so anonymous tunnels cannot consume model compute.
 - Terminal WS is read-only (`pwd/ls/git_status/git_log/git_diff`), staging enabled; auth_mode=none and public Host blocked until JWT/RBAC.
 - Docker/Colima verified locally: Colima VM Ubuntu 24.04 / Docker engine 29.5.2, registry mirror daocloud; worker-runner image built (231MB).

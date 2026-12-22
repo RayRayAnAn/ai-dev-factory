@@ -86,3 +86,52 @@ def test_second_plan_version_latest(client):
     assert latest["task_count"] == 6
     assert json.loads(json.dumps(latest))["dispatch"]["state"] == "not_dispatched"
     assert all(item["plan_key"].endswith("-v2") for item in latest["items"])
+
+
+def test_gate_rejects_invalid_code_and_empty_reviewer(client):
+    feature_id = seed_feature(client)
+    client.post(f"/api/features/{feature_id}/plan", json={})
+
+    invalid = client.post(f"/api/features/{feature_id}/plan/T7", json={"reviewer_name": "ray"})
+    assert invalid.status_code == 422
+    assert invalid.json()["code"] == "plan_gate_invalid"
+
+    empty = client.post(f"/api/features/{feature_id}/plan/H1", json={"reviewer_name": "   "})
+    assert empty.status_code == 422
+    assert empty.json()["code"] == "reviewer_name_required"
+
+
+def test_gate_requires_existing_plan(client):
+    feature_id = seed_feature(client)
+    response = client.post(f"/api/features/{feature_id}/plan/H2", json={"reviewer_name": "ray"})
+    assert response.status_code == 409
+    assert response.json()["code"] == "plan_required"
+
+
+def test_h1_and_h2_recorded_but_still_not_dispatched(client):
+    feature_id = seed_feature(client)
+    created = client.post(f"/api/features/{feature_id}/plan", json={})
+    assert created.status_code == 201
+
+    h1 = client.post(f"/api/features/{feature_id}/plan/H1", json={"reviewer_name": "ray"})
+    assert h1.status_code == 200
+    body = h1.json()
+    gates = {gate["code"]: gate["state"] for gate in body["human_gates"]}
+    assert gates == {"H1": "approved_by_human", "H2": "pending"}
+    assert body["dispatch"]["state"] == "not_dispatched"
+
+    latest = client.get(f"/api/features/{feature_id}/plan").json()
+    gates = {gate["code"]: gate["state"] for gate in latest["human_gates"]}
+    assert gates == {"H1": "approved_by_human", "H2": "pending"}
+
+    h2 = client.post(f"/api/features/{feature_id}/plan/H2", json={"reviewer_name": "review-master"})
+    assert h2.status_code == 200
+    gates = {gate["code"]: gate["state"] for gate in h2.json()["human_gates"]}
+    assert gates == {"H1": "approved_by_human", "H2": "approved_by_human"}
+    assert h2.json()["dispatch"]["state"] == "not_dispatched"
+
+    latest = client.get(f"/api/features/{feature_id}/plan").json()
+    gates = {gate["code"]: gate["state"] for gate in latest["human_gates"]}
+    assert gates == {"H1": "approved_by_human", "H2": "approved_by_human"}
+    assert latest["dispatch"]["state"] == "not_dispatched"
+    assert all("task_id" not in item for item in latest["items"])

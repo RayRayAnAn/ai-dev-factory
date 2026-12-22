@@ -229,3 +229,15 @@ export interface FeaturePlanResponse {
   dispatch: DispatchState;
   items: FeatureTaskDraftItem[];
 }
+
+
+export interface FeaturePlanGateResponse {
+  status: 'gate_recorded';
+  feature_id: number;
+  plan_key: string;
+  gate_code: 'H1' | 'H2';
+  reviewer_name: string;
+  created: boolean;
+  human_gates: HumanGate[];
+  dispatch: DispatchState;
+}

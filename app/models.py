@@ -132,6 +132,16 @@ class FeatureTaskDraft(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
 
+class FeaturePlanGateDecision(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    feature_id: int = Field(index=True)
+    plan_key: str = Field(index=True)  # feature-{id}-vN
+    gate_code: str  # H1/H2 only; explicit human confirmation record, not dispatch
+    decision_key: str = Field(index=True, unique=True)  # plan_key:gate_code idempotent
+    reviewer_name: str
+    approved_at: datetime = Field(default_factory=utcnow)
+
+
 class ExecutionSessionCreate(SQLModel):
     project_id: int
     task_id: Optional[str] = None
@@ -204,6 +214,10 @@ class FeatureStatusUpdate(SQLModel):
 class FeaturePlanRequest(SQLModel):
     approved_by_human: bool = False  # explicit H1 confirmation only; H2 stays pending
     reviewer_name: Optional[str] = None
+
+
+class FeaturePlanGateApprove(SQLModel):
+    reviewer_name: str  # human identity required; empty rejected, no anonymous auto-approval
 
 
 class DocumentCreate(SQLModel):

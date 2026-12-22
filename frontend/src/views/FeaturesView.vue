@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { ApiError, fetchJson } from '../api.ts';
-import type { Feature, FeaturePlanResponse, Project } from '../types.ts';
+import type { Feature, FeaturePlanGateResponse, FeaturePlanResponse, Project } from '../types.ts';
 import { useAppStore } from '../stores/app.ts';
 
 const store = useAppStore();
@@ -10,6 +10,8 @@ const formOpen = ref(false);
 const submitting = ref(false);
 const updatingId = ref<number | null>(null);
 const planLoadingId = ref<number | null>(null);
+const gateLoading = ref<'H1' | 'H2' | null>(null);
+const planReviewer = ref('');
 const localError = ref('');
 const planResults = reactive<Record<number, FeaturePlanResponse>>({});
 const form = reactive({
@@ -98,6 +100,33 @@ async function generatePlan(feature: Feature) {
     store.notify(`任务计划生成失败：${message}`, 'error');
   } finally {
     planLoadingId.value = null;
+  }
+}
+
+async function approveGate(feature: Feature, gateCode: 'H1' | 'H2') {
+  const reviewer = planReviewer.value.trim();
+  if (!reviewer) {
+    store.notify('人工确认必须先填写实名确认者；拒绝匿名自动批准。', 'error');
+    return;
+  }
+  if (gateLoading.value !== null) return;
+  gateLoading.value = gateCode;
+  try {
+    const response = await fetchJson<FeaturePlanGateResponse>(`/api/features/${feature.id}/plan/${gateCode}`, {
+      method: 'POST',
+      body: JSON.stringify({ reviewer_name: reviewer }),
+    });
+    const current = planResults[feature.id];
+    if (current) {
+      current.human_gates = response.human_gates;
+      current.dispatch = response.dispatch;
+    }
+    store.notify(`${gateCode} 人工确认已记录（${response.reviewer_name}）· dispatch ${response.dispatch.state}`, 'success');
+  } catch (err) {
+    const message = err instanceof ApiError ? err.message : String(err);
+    store.notify(`${gateCode} 确认记录失败：${message}`, 'error');
+  } finally {
+    gateLoading.value = null;
   }
 }
 
@@ -215,6 +244,25 @@ function tone(feature: Feature) {
           </li>
         </ul>
         <p class="plan-gates">{{ gateSummary(feature) }}</p>
+        <div class="plan-gate-controls">
+          <label class="field plan-reviewer-field"><span>人工确认者 *</span>
+            <input v-model="planReviewer" placeholder="填写实名人工确认者，不自动批准" />
+          </label>
+          <div class="plan-gate-buttons">
+            <button
+              class="btn btn-ghost gate-btn"
+              type="button"
+              :disabled="gateLoading !== null || !planReviewer.trim()"
+              @click="approveGate(feature, 'H1')"
+            >{{ gateLoading === 'H1' ? '记录中…' : '记录 H1 人工确认' }}</button>
+            <button
+              class="btn btn-ghost gate-btn"
+              type="button"
+              :disabled="gateLoading !== null || !planReviewer.trim()"
+              @click="approveGate(feature, 'H2')"
+            >{{ gateLoading === 'H2' ? '记录中…' : '记录 H2 人工确认' }}</button>
+          </div>
+        </div>
         <small>计划 ≠ 派发：{{ planResults[feature.id].dispatch.state }}；不写 Hermes task_id/Kanban。</small>
       </div>
     </article>

@@ -4,13 +4,16 @@ import json
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from sqlmodel import Session, select
 
-from app.db import get_session
+from app.db import get_session, utcnow
 from app.models import (
     FEATURE_STATUSES,
     Feature,
     FeatureCreate,
+    FeaturePlanGateApprove,
+    FeaturePlanGateDecision,
     FeaturePlanRequest,
     FeatureStatusUpdate,
     FeatureTaskDraft,
@@ -87,15 +90,29 @@ def serialize_plan_task(task: FeatureTaskDraft) -> dict[str, Any]:
     }
 
 
-def human_gates(approved_by_human: bool) -> list[dict[str, str]]:
+def human_gates(h1_approved: bool, h2_approved: bool = False) -> list[dict[str, str]]:
     return [
         {
             "code": "H1",
             "label": "架构/spec 人工确认",
-            "state": "approved_by_human" if approved_by_human else "pending",
+            "state": "approved_by_human" if h1_approved else "pending",
         },
-        {"code": "H2", "label": "任务拆解人工确认", "state": "pending"},
+        {
+            "code": "H2",
+            "label": "任务拆解人工确认",
+            "state": "approved_by_human" if h2_approved else "pending",
+        },
     ]
+
+
+def gate_decisions(session: Session, feature_id: int, plan_key: str) -> dict[str, FeaturePlanGateDecision]:
+    rows = session.exec(
+        select(FeaturePlanGateDecision).where(
+            FeaturePlanGateDecision.feature_id == feature_id,
+            FeaturePlanGateDecision.plan_key == plan_key,
+        )
+    ).all()
+    return {row.gate_code: row for row in rows}
 
 
 def dispatch_state() -> dict[str, str]:
@@ -219,15 +236,95 @@ def get_feature_plan(feature_id: int, session: Session = Depends(get_session)):
 
     latest_version = max(task.plan_version for task in existing)
     latest_tasks = [task for task in existing if task.plan_version == latest_version]
-    approved_by_human = any(task.approved_by_human for task in latest_tasks)
     plan_key = latest_tasks[0].plan_key if latest_tasks else ""
+    decisions = gate_decisions(session, feature_id, plan_key)
+    h1_approved = any(task.approved_by_human for task in latest_tasks) or ("H1" in decisions)
+    h2_approved = "H2" in decisions
     return {
         "status": "plan_latest",
         "feature_id": feature_id,
         "plan_key": plan_key,
         "plan_version": latest_version,
         "task_count": len(latest_tasks),
-        "human_gates": human_gates(approved_by_human),
+        "human_gates": human_gates(h1_approved, h2_approved),
         "dispatch": dispatch_state(),
         "items": [serialize_plan_task(task) for task in latest_tasks],
+    }
+
+@router.post("/{feature_id}/plan/{gate_code}")
+def approve_feature_plan_gate(
+    feature_id: int,
+    gate_code: str,
+    payload: FeaturePlanGateApprove,
+    session: Session = Depends(get_session),
+):
+    if gate_code not in {"H1", "H2"}:
+        return JSONResponse(
+            status_code=422,
+            content={"code": "plan_gate_invalid", "detail": "人工闸门只接受 H1/H2；不接受自动/T7 旁路。"},
+        )
+    reviewer_name = payload.reviewer_name.strip()
+    if not reviewer_name:
+        return JSONResponse(
+            status_code=422,
+            content={"code": "reviewer_name_required", "detail": "必须记录实名人工确认者；拒绝匿名自动批准。"},
+        )
+    feature = session.get(Feature, feature_id)
+    if feature is None:
+        raise HTTPException(status_code=404, detail="Feature不存在")
+
+    tasks = session.exec(
+        select(FeatureTaskDraft)
+        .where(FeatureTaskDraft.feature_id == feature_id)
+        .order_by(FeatureTaskDraft.id)
+    ).all()
+    if not tasks:
+        return JSONResponse(
+            status_code=409,
+            content={"code": "plan_required", "detail": "先生成六角色任务计划；没有计划就没有可确认闸门。"},
+        )
+
+    latest_version = max(task.plan_version for task in tasks)
+    latest_tasks = [task for task in tasks if task.plan_version == latest_version]
+    plan_key = latest_tasks[0].plan_key if latest_tasks else ""
+    decision_key = f"{plan_key}:{gate_code}"
+    existing_decision = session.exec(
+        select(FeaturePlanGateDecision).where(FeaturePlanGateDecision.decision_key == decision_key)
+    ).first()
+
+    created = False
+    if existing_decision is None:
+        decision = FeaturePlanGateDecision(
+            feature_id=feature_id,
+            plan_key=plan_key,
+            gate_code=gate_code,
+            decision_key=decision_key,
+            reviewer_name=reviewer_name,
+        )
+        session.add(decision)
+        created = True
+    else:
+        existing_decision.reviewer_name = reviewer_name
+        existing_decision.approved_at = utcnow()
+        session.add(existing_decision)
+
+    if gate_code == "H1":
+        for task in latest_tasks:
+            task.approved_by_human = True
+            task.reviewer_name = reviewer_name
+            session.add(task)
+
+    session.commit()
+    decisions = gate_decisions(session, feature_id, plan_key)
+    h1_approved = any(task.approved_by_human for task in latest_tasks) or ("H1" in decisions)
+    h2_approved = "H2" in decisions
+    return {
+        "status": "gate_recorded",
+        "feature_id": feature_id,
+        "plan_key": plan_key,
+        "gate_code": gate_code,
+        "reviewer_name": reviewer_name,
+        "created": created,
+        "human_gates": human_gates(h1_approved, h2_approved),
+        "dispatch": dispatch_state(),
     }

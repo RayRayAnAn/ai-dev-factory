@@ -29,6 +29,7 @@ make e2e-docs    # Playwright WebKit docs site 375/768
 - Model registry: loopback/RFC1918 endpoints only; `api_key_env` stores env name not secret value; test connection response never echoes key.
 - Agent registry: six role templates, `spawn_supported=false`, profiles start `unlinked`; never claim Hermes worker/gateway spawn.
 - Feature→Task plan: deterministic six-role draft; H1/H2 states explicit (H2 always pending), `dispatch_status=not_dispatched`; never fabricate Hermes task_id/Kanban cards.
+- Feature plan gates: `POST /api/features/{id}/plan/H1|H2` requires non-empty reviewer_name; decision_key idempotent per plan+gate; even H1+H2 approved still dispatch=not_dispatched, no auto-approval.
 - Mobile baseline: 375/390 bottom tabs, 768+ sidebar; no horizontal overflow and controls ≥44px.
 - Docker/Colima sandbox: task worktree bind source must be VM-visible under host-mounted `$HOME`; host `/tmp` is guest tmp.
 - Compose plugin: Docker CLI needs `~/.docker/cli-plugins/docker-compose`; brew caveat `cliPluginsExtraDirs` did not work on Docker 29.5.

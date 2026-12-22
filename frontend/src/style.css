@@ -1283,3 +1283,24 @@ textarea::placeholder {
   color: var(--ink-soft);
   font-size: .78rem;
 }
+
+
+.plan-gate-controls {
+  margin: .55rem 0 .35rem;
+}
+
+.plan-reviewer-field input {
+  width: 100%;
+}
+
+.plan-gate-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  margin-top: .42rem;
+}
+
+.plan-gate-buttons .gate-btn {
+  flex: 1 1 auto;
+  min-width: 9.5rem;
+}

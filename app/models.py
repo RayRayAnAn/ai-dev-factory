@@ -88,10 +88,72 @@ class GitHubDelivery(SQLModel, table=True):
     received_at: datetime = Field(default_factory=utcnow)
 
 
+class ModelProfile(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(index=True, unique=True)
+    base_url: str = "http://127.0.0.1:8000/v1"
+    model_id: str = "deepseek-v41-oq2e"
+    context_length: int = 1048576
+    max_tokens: int = 8192
+    thinking_budget: Optional[int] = 2048
+    precision: str = "oQ2e"
+    api_key_env: Optional[str] = None
+    enabled: bool = True
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class AgentProfile(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    code: str = Field(index=True, unique=True)
+    name: str
+    role_description: str = ""
+    template_code: Optional[str] = None
+    model_profile_id: Optional[int] = Field(default=None, index=True)
+    skills_json: str = "[]"
+    tools_json: str = "[]"
+    hermes_profile: Optional[str] = None
+    status: str = "unlinked"  # unlinked/configured/running unavailable unless verified
+    created_at: datetime = Field(default_factory=utcnow)
+
+
 class ExecutionSessionCreate(SQLModel):
     project_id: int
     task_id: Optional[str] = None
     backend_type: Optional[str] = None  # omitted -> EXECUTION_BACKEND env default
+
+
+class ModelProfileCreate(SQLModel):
+    name: str
+    base_url: str = "http://127.0.0.1:8000/v1"
+    model_id: str = "deepseek-v41-oq2e"
+    context_length: int = 1048576
+    max_tokens: int = 8192
+    thinking_budget: Optional[int] = 2048
+    precision: str = "oQ2e"
+    api_key_env: Optional[str] = None
+    enabled: bool = True
+
+
+class ModelProfileUpdate(SQLModel):
+    name: Optional[str] = None
+    base_url: Optional[str] = None
+    model_id: Optional[str] = None
+    context_length: Optional[int] = None
+    max_tokens: Optional[int] = None
+    thinking_budget: Optional[int] = None
+    precision: Optional[str] = None
+    api_key_env: Optional[str] = None
+    enabled: Optional[bool] = None
+
+
+class AgentProfileCreate(SQLModel):
+    code: str
+    name: Optional[str] = None
+    role_description: Optional[str] = None
+    template_code: Optional[str] = None
+    model_profile_id: Optional[int] = None
+    skills_json: Optional[str] = None
+    tools_json: Optional[str] = None
 
 
 class ProjectCreate(SQLModel):

@@ -154,3 +154,40 @@ export interface CronPlan {
   count: number;
   jobs: CronJobPlanItem[];
 }
+
+
+export interface ModelProfile {
+  id: number;
+  name: string;
+  base_url: string;
+  model_id: string;
+  context_length: number;
+  max_tokens: number;
+  thinking_budget?: number | null;
+  precision: string;
+  api_key_env?: string | null;
+  api_key_configured: boolean;
+  enabled: boolean;
+  created_at: string;
+}
+
+export interface ModelsResponse {
+  status: 'ok';
+  count: number;
+  items: ModelProfile[];
+}
+
+export interface AgentTemplateItem {
+  code: string;
+  name: string;
+  role_description: string;
+  skills: string[];
+  tools: string[];
+}
+
+export interface AgentTemplatesResponse {
+  status: 'ok';
+  count: number;
+  spawn_supported: boolean;
+  templates: AgentTemplateItem[];
+}

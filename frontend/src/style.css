@@ -595,7 +595,8 @@ a {
   }
 }
 
-.integration-card {
+.integration-card,
+.registry-card {
   margin-top: clamp(.72rem, 2vw, 1.12rem);
 }
 

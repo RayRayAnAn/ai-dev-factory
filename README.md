@@ -1,4 +1,4 @@
-# AI Dev Factory v0.5.0-dev
+# AI Dev Factory v0.6.0-dev
 
 Local, runnable AI-native multi-agent development control plane staging prototype.
 Hermes Projects+Kanban remains the orchestration/human-gate source of truth; OpenHands is an optional execution backend and defaults off.
@@ -17,7 +17,7 @@ Legacy Vue-CDN bootstrap remains at `/static/app.js` for fallback only.
 ## Build + verify
 
 ```bash
-make test        # pytest: 48 tests; measured coverage >=80 (81.96% local)
+make test        # pytest: 55 tests; measured coverage >=80 (83.42% local)
 make build-web   # Vue3/TS/Vite/Tailwind production bundle
 make build-docs  # VitePress lifecycle docs site at /docs-site/
 make e2e-ui      # Playwright WebKit: 375/390/768 × 7 routes, overflow + JS errors
@@ -26,9 +26,9 @@ make e2e-execution # Playwright WebKit: real Chat SSE + read-only Terminal at 37
 make verify-all
 ```
 
-## Endpoints (v0.5 staging)
+## Endpoints (v0.6 staging)
 
-- `GET /api/health` — version 0.5.0-dev, SQLite health
+- `GET /api/health` — version 0.6.0-dev, SQLite health
 - Projects: `GET/POST/DELETE /api/projects`, `GET /api/projects/{id}`
 - Features: `GET/POST /api/features`, `PATCH /api/features/{id}/status`
 - Docs lifecycle: `GET/POST /api/docs`, `GET/PATCH /api/docs/{id}`, `PATCH /api/docs/{id}/status` (`draft/review/published`)
@@ -40,6 +40,8 @@ make verify-all
 - Terminal WS: `GET /api/workspace/terminal/config`, `/api/workspace/terminal?project_id=`; read-only allowlist
 - GitHub webhook: `GET /api/github/config|deliveries`, `POST /api/github/webhook`; HMAC SHA256 required, dedup by X-GitHub-Delivery
 - Cron plan: `GET /api/cron/plan?project_id=`; safe `.cronjobs.yaml` parse only, runner disabled
+- Model registry: `GET/POST /api/models`, `PATCH /api/models/{id}`, `POST /api/models/{id}/test`; local loopback/RFC1918 only
+- Agent registry: `GET /api/agents/templates` (六角色), `GET/POST /api/agents`; template-only, no fake spawn
 - Docs site: `/docs-site/`; OpenAPI: `/docs`
 
 ## Scope boundaries
@@ -49,6 +51,8 @@ make verify-all
 - GitHub repo/remote/rulesets are not created or pushed from staging; CI workflow and ruleset JSON are repo-ready skeletons.
 - GitHub webhook HMAC/dedup verified locally with dummy secret; live `GITHUB_WEBHOOK_SECRET` absent → 503 honest, no fabricated delivery. No remote repo/ruleset yet.
 - Git-backed Cron plan verified live: `.cronjobs.yaml` parsed 2 jobs; runner_enabled=false, no local scheduler claim.
+- Model registry verified live: `V4.1-oQ2e local` id=1, key_presence=true without echo; real POST test `127.0.0.1:8000/v1/models` HTTP200, ids V4.1-oQ2e/Qwen38-27B-bf16, latency30ms.
+- Agent registry: six role templates actual; live `dev-ray-local` profile status=unlinked, `spawn_supported=false`, no fake Hermes worker/gateway.
 - Chat SSE is locally verified against V4.1-oQ2e (reasoning+content, thinking_budget). RFC1918 LAN Host allowed; public Host returns 403 so anonymous tunnels cannot consume model compute.
 - Terminal WS is read-only (`pwd/ls/git_status/git_log/git_diff`), staging enabled; auth_mode=none and public Host blocked until JWT/RBAC.
 - Docker/Colima verified locally: Colima VM Ubuntu 24.04 / Docker engine 29.5.2, registry mirror daocloud; worker-runner image built (231MB).

@@ -3,12 +3,14 @@ import { computed, onMounted, ref } from 'vue';
 import Icon from '../components/Icon.vue';
 import { fetchJson } from '../api.ts';
 import { useAppStore } from '../stores/app.ts';
-import type { CronPlan, GithubConfig } from '../types.ts';
+import type { AgentTemplatesResponse, CronPlan, GithubConfig, ModelsResponse } from '../types.ts';
 
 const store = useAppStore();
 
 const githubConfig = ref<GithubConfig | null>(null);
 const cronPlan = ref<CronPlan | null>(null);
+const modelsRegistry = ref<ModelsResponse | null>(null);
+const agentTemplates = ref<AgentTemplatesResponse | null>(null);
 
 onMounted(() => {
   if (!store.projection) store.loadProjection(true);
@@ -28,6 +30,16 @@ async function loadIntegrations(): Promise<void> {
     cronPlan.value = await fetchJson<CronPlan>(`/api/cron/plan?project_id=${projectId}`);
   } catch {
     cronPlan.value = null;
+  }
+  try {
+    modelsRegistry.value = await fetchJson<ModelsResponse>('/api/models');
+  } catch {
+    modelsRegistry.value = null;
+  }
+  try {
+    agentTemplates.value = await fetchJson<AgentTemplatesResponse>('/api/agents/templates');
+  } catch {
+    agentTemplates.value = null;
   }
 }
 
@@ -201,6 +213,21 @@ const cronTone = computed(() => {
         <div><dt>Runner</dt><dd>{{ cronPlan?.runner_enabled ? '启用' : '未启用（只解析）' }}</dd></div>
       </dl>
       <p class="muted">HMAC校验通过前不读payload；只存安全元数据。Cron仅解析 .cronjobs.yaml，不在本机调度执行。</p>
+    </article>
+
+    <article class="card registry-card">
+      <header class="card-head">
+        <h3>Model &amp; Agent registry</h3>
+        <small>M2 control-plane skeleton</small>
+      </header>
+      <dl class="meta-grid compact">
+        <div><dt>模型 profiles</dt><dd>{{ modelsRegistry?.count ?? 0 }} · local-only</dd></div>
+        <div><dt>首个 profile</dt><dd>{{ modelsRegistry?.items[0]?.name ?? '未登记' }}</dd></div>
+        <div><dt>模型精度</dt><dd>{{ modelsRegistry?.items[0]?.precision ?? '—' }}</dd></div>
+        <div><dt>Agent 模板</dt><dd>{{ agentTemplates?.count ?? 0 }} · 六角色</dd></div>
+        <div><dt>Spawn supported</dt><dd>{{ agentTemplates?.spawn_supported ? '是' : '否（不伪建 worker）' }}</dd></div>
+      </dl>
+      <p class="muted">模型测试仅允许 loopback/RFC1918；密钥只报告presence不回显。Agent模板不冒充 Hermes profile/gateway。</p>
     </article>
   </section>
 </template>

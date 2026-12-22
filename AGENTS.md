@@ -23,4 +23,5 @@ make e2e-docs    # Playwright WebKit docs site 375/768
 - Hermes `tasks/task_comments` are gate truth; projection is read-only. H1/H2/T7 remain owner comment+unblock.
 - Secrets: PAT/API key/session key/HMAC only in profile `.env` mode600/Vault; workspace API must 403 `.env`, `*.pem/.key`, `.hermes/secrets/.ssh`.
 - Bind 127.0.0.1; CORS whitelist local origins only.
+- Chat POST and Terminal WS enforce `is_local_host`: public tunnel Host returns 403/close, no anonymous model compute or shell.
 - Mobile baseline: 375/390 bottom tabs, 768+ sidebar; no horizontal overflow and controls ≥44px.

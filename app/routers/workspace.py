@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/workspace", tags=["workspace"])
 
 MAX_FILE_BYTES = 256 * 1024
 MAX_ENTRIES = 200
-SKIP_DIRS = {".git", ".venv", "node_modules", "__pycache__", "dist", ".data"}
+SKIP_DIRS = {".git", ".venv", "node_modules", "__pycache__", ".pytest_cache", ".ruff_cache", "dist", ".data"}
 SENSITIVE_NAMES = {".env", ".env.local", "api-key.txt", "github.env"}
 SENSITIVE_SUFFIXES = (".env", ".pem", ".key")
 SENSITIVE_PARTS = {".hermes", "secrets", ".ssh"}

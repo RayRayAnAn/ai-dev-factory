@@ -1101,6 +1101,102 @@ textarea::placeholder {
   font-size: .74rem;
 }
 
+/* Chat SSE + terminal drawer */
+.pane-tabs {
+  display: flex;
+  gap: .34rem;
+  padding: .25rem;
+  margin-bottom: clamp(.8rem, 2.4vw, 1.15rem);
+  border-radius: .78rem;
+  background: rgba(91, 61, 39, .08);
+}
+.pane-tab {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: .58rem;
+  background: transparent;
+  font-size: clamp(.72rem, 2vw, .82rem);
+}
+.pane-tab.active {
+  background: var(--surface);
+  border-color: rgba(163, 93, 43, .24);
+}
+.chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: .62rem;
+  max-height: min(48vh, 430px);
+  overflow-y: auto;
+  margin-block: .75rem;
+}
+.chat-bubble {
+  padding: .68rem .78rem;
+  border-radius: .72rem;
+  background: var(--surface-2);
+  border: 1px solid rgba(74, 54, 34, .10);
+}
+.chat-bubble.user {
+  align-self: flex-end;
+  max-width: min(92%, 34rem);
+  background: #f3e5d1;
+}
+.chat-bubble.assistant {
+  align-self: flex-start;
+  max-width: min(96%, 42rem);
+}
+.chat-bubble .who {
+  display: block;
+  font-size: .66rem;
+  color: var(--muted);
+  margin-bottom: .18rem;
+}
+.chat-bubble p,
+.reasoning pre {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.chat-placeholder,
+.terminal-log {
+  overflow-wrap: anywhere;
+}
+.reasoning {
+  margin-top: .32rem;
+  font-size: .72rem;
+}
+.reasoning summary {
+  cursor: pointer;
+  min-height: 32px;
+}
+.reasoning pre {
+  margin-top: .28rem;
+  max-height: 16rem;
+  overflow-y: auto;
+}
+.chat-input-row {
+  display: grid;
+  gap: .5rem;
+}
+@media (min-width: 768px) {
+  .chat-input-row { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+}
+.chat-input-row textarea {
+  width: 100%;
+}
+.terminal-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .34rem;
+  margin-block: .62rem;
+}
+.terminal-log {
+  min-height: 9rem;
+  max-height: 20rem;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
 /* Transitions */
 .toast-slide-enter-active,
 .toast-slide-leave-active {

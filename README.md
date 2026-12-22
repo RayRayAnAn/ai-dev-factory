@@ -17,11 +17,12 @@ Legacy Vue-CDN bootstrap remains at `/static/app.js` for fallback only.
 ## Build + verify
 
 ```bash
-make test        # pytest, currently 26 tests
+make test        # pytest: 39 tests; measured coverage >=80 (81.09% local)
 make build-web   # Vue3/TS/Vite/Tailwind production bundle
 make build-docs  # VitePress lifecycle docs site at /docs-site/
 make e2e-ui      # Playwright WebKit: 375/390/768 × 7 routes, overflow + JS errors
 make e2e-docs    # Playwright WebKit: 375/768 × docs site
+make e2e-execution # Playwright WebKit: real Chat SSE + read-only Terminal at 375/768
 make verify-all
 ```
 
@@ -35,6 +36,8 @@ make verify-all
 - Git: `GET /api/workspace/git?action=status|log|diff`; non-repo returns explicit `git_unavailable`
 - Board projection: `GET /api/cards/projection` read-only Hermes grouping; empty DB is `connected_empty`
 - ExecutionAdapter: config/list sessions/events; Hermes default, OpenHands opt-in disabled
+- Chat SSE: `GET /api/chat/config`, `POST /api/chat`; proxies local `/v1/chat/completions` with thinking_budget
+- Terminal WS: `GET /api/workspace/terminal/config`, `/api/workspace/terminal?project_id=`; read-only allowlist
 - Docs site: `/docs-site/`; OpenAPI: `/docs`
 
 ## Scope boundaries
@@ -42,7 +45,9 @@ make verify-all
 - SQLite MVP is wired. PostgreSQL/Alembic production path and Compose postgres profile are skeleton, not migrated.
 - No RBAC/auth yet; bind 127.0.0.1 only. Public Serveo demo URL is ephemeral and contains source IP; add access control before production.
 - GitHub repo/remote/rulesets are not created or pushed from staging; CI workflow and ruleset JSON are repo-ready skeletons.
-- Chat SSE/Terminal WS/ACP/Docker sandbox isolation are not claimed as verified until Docker is installed and contract tests pass.
+- Chat SSE is locally verified against V4.1-oQ2e (reasoning+content, thinking_budget). Public Host returns 403 so anonymous tunnels cannot consume model compute.
+- Terminal WS is read-only (`pwd/ls/git_status/git_log/git_diff`), staging enabled; auth_mode=none and public Host blocked until JWT/RBAC.
+- Docker/Colima are installed, VM startup is in progress; Compose isolation is not claimed verified until sandbox smoke passes.
 - Hermes board on this account currently tasks=0, so UI keeps honest `connected_empty` and never fabricates T1–T7 tasks.
 
 ## Next

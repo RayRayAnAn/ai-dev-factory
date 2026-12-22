@@ -6,7 +6,7 @@ from alembic.config import Config
 
 
 ROOT = Path(__file__).resolve().parents[1]
-HEAD_REVISION = "bbb13f190843"
+HEAD_REVISION = "15ffc97a2458"
 
 
 def test_baseline_upgrade_and_downgrade(tmp_path, monkeypatch):
@@ -39,7 +39,9 @@ def test_baseline_upgrade_and_downgrade(tmp_path, monkeypatch):
         "featureplangatedecision",
         "featuretaskdraft",
         "githubdelivery",
+        "jobqueue",
         "modelprofile",
+        "notificationsub",
         "project",
         "taskartifact",
     }

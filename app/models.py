@@ -305,6 +305,40 @@ class DocApproval(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
 
+class NotificationSubCreate(SQLModel):
+    platform: str
+    chat_id: str
+    user_id: Optional[str] = None
+    task_id: Optional[str] = None
+
+
+class JobQueueCreate(SQLModel):
+    job_type: str
+
+
+class NotificationSub(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    platform: str = Field(index=True)  # feishu/kanban subscription only; no delivery claim
+    chat_id: str = Field(index=True)
+    user_id: Optional[str] = None
+    task_id: Optional[str] = Field(default=None, index=True)  # Hermes card ref only
+    owner_profile: Optional[str] = None  # named adapter rule: notify owner stays empty unless verified
+    last_event: str = ""
+    cursor: int = 0
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+
+
+class JobQueue(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    job_type: str = Field(index=True)  # compress/prompt_optimize/commit_message
+    status: str = "queued"  # queued/running/done/failed/cancelled; no runner claim
+    retry_count: int = 0
+    cancel_requested: bool = False
+    payload_json: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
 class AuditLog(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     actor: str = "anonymous"

@@ -14,7 +14,7 @@ import pytest
 from sqlalchemy.engine.url import make_url
 
 ROOT = Path(__file__).resolve().parents[1]
-HEAD_REVISION = "bbb13f190843"
+HEAD_REVISION = "15ffc97a2458"
 PG_URL_RAW = (
     os.getenv("AI_DEV_PG_TEST_URL") or os.getenv("APP_DATABASE_URL") or ""
 ).strip()
@@ -27,8 +27,8 @@ pytestmark = pytest.mark.skipif(
 EXPECTED_TABLES = {
     "agentprofile", "auditlog", "docapproval", "document", "docversion",
     "executionevent", "executionsession", "feature", "featurehistory",
-    "featureplangatedecision", "featuretaskdraft", "githubdelivery",
-    "modelprofile", "project", "taskartifact",
+    "featureplangatedecision", "featuretaskdraft", "githubdelivery", "jobqueue",
+    "modelprofile", "notificationsub", "project", "taskartifact",
 }
 
 

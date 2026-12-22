@@ -61,13 +61,21 @@ make verify-all
 - Agent registry: `GET /api/agents/templates` (六角色), `GET/POST /api/agents`; template-only, no fake spawn
 - Docs site: `/docs-site/`; OpenAPI: `/docs`
 
+## GitHub hosted CI (v0.13)
+
+- Private repo created: `RayRayAnAn/ai-dev-factory` (private=true, default_branch=main), push over HTTPS with PAT askpass (token never stored in remote/config/logs); `origin` names only.
+- Hosted Actions green evidence: run id `51110354472`, head SHA `b6b95bb`, conclusion=success; jobs all success: backend-tests (pytest + coverage gate 84.31%≥80), frontend-build, docs-build, secret-scan (pinned gitleaks 8.30.1 binary; licensed action removed).
+- First hosted run `51109441922` on `426b2d9` failed backend-tests because repo-readiness test assumed no remote; fixed in `b6b95bb` and re-run green.
+- Branch ruleset application blocked honestly: `POST /repos/RayRayAnAn/ai-dev-factory/rulesets` → HTTP403 `Upgrade to GitHub Pro or make this repository public` (GitHub Free private repo cannot use rulesets/protected branches). No fabricated PR required-check enforcement; `.github/rulesets/main-protection.json` remains repo skeleton only.
+- SSH key upload via `/user/keys` → HTTP404 (PAT scope lacks public-key admin); SSH443 remote remains pending, staging push used HTTPS because github.com:443 was reachable.
+
 ## Scope boundaries
 
 - SQLite MVP is wired; PostgreSQL production path (Compose profile + psycopg) and Alembic are verified live in staging v0.11, but hosted/production deploy is not claimed.
 - No RBAC/auth yet; staging binds 0.0.0.0 for RFC1918 LAN access, public tunnel Host remains blocked.
-- GitHub repo/remote/rulesets are not created or pushed from staging; CI workflow and ruleset JSON are repo-ready skeletons.
-- GitHub webhook HMAC/dedup verified locally with dummy secret; live `GITHUB_WEBHOOK_SECRET` absent → 503 honest, no fabricated delivery. No remote repo/ruleset yet.
-- GitHub repo readiness verified live: ci.yml parsed 4 jobs backend-tests/docs-build/frontend-build/secret-scan; ruleset required checks match=true; remote names=[] (local skeleton not pushed); head=86a693e; `actions_green=false` — no hosted Actions evidence, never fake green.
+- GitHub repo now created/pushed privately (`RayRayAnAn/ai-dev-factory`, head `b6b95bb`); hosted Actions green run `51110354472` with 4/4 jobs success. Ruleset/protected-branch application blocked by GitHub Free private plan (403) — no PR gate claim.
+- GitHub webhook HMAC/dedup verified locally with dummy secret; live `GITHUB_WEBHOOK_SECRET` absent → 503 honest, no fabricated delivery. Remote repo now exists but ruleset not applied (plan blocker).
+- GitHub repo readiness verified live: ci.yml parsed 4 jobs backend-tests/docs-build/frontend-build/secret-scan; ruleset required checks match=true; remote names=["origin"] (private repo pushed); head=b6b95bb; hosted Actions green run 51110354472 (4/4 jobs success); `actions_green=false` in app until runtime API integration, never fake green; ruleset remote application blocked by Free private plan.
 - Git-backed Cron plan verified live: `.cronjobs.yaml` parsed 2 jobs; runner_enabled=false, no local scheduler claim.
 - Model registry verified live: `V4.1-oQ2e local` id=1, key_presence=true without echo; real POST test `127.0.0.1:8000/v1/models` HTTP200, ids V4.1-oQ2e/Qwen38-27B-bf16, latency30ms.
 - Agent registry: six role templates actual; live `dev-ray-local` profile status=unlinked, `spawn_supported=false`, no fake Hermes worker/gateway.
@@ -84,4 +92,4 @@ make verify-all
 
 - Public tunnel deferred; LAN-first staging until stable authenticated access exists.
 - Chat SSE / Terminal WS JWT allowlist + audit.
-- GitHub remote onboarding, native PR checks/rulesets application, hosted Actions green evidence.
+- GitHub ruleset/protected-branch application pending plan decision (GitHub Pro upgrade or public repo); hosted Actions green already verified.

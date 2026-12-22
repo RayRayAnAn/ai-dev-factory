@@ -43,15 +43,17 @@ make verify-all
 ## Scope boundaries
 
 - SQLite MVP is wired. PostgreSQL/Alembic production path and Compose postgres profile are skeleton, not migrated.
-- No RBAC/auth yet; bind 127.0.0.1 only. Public Serveo demo URL is ephemeral and contains source IP; add access control before production.
+- No RBAC/auth yet; bind 127.0.0.1 only. Pinggy/Serveo anonymous demo URLs are temporary (60/10 min) and contain source IP; add access control before production.
 - GitHub repo/remote/rulesets are not created or pushed from staging; CI workflow and ruleset JSON are repo-ready skeletons.
 - Chat SSE is locally verified against V4.1-oQ2e (reasoning+content, thinking_budget). Public Host returns 403 so anonymous tunnels cannot consume model compute.
 - Terminal WS is read-only (`pwd/ls/git_status/git_log/git_diff`), staging enabled; auth_mode=none and public Host blocked until JWT/RBAC.
-- Docker/Colima are installed, VM startup is in progress; Compose isolation is not claimed verified until sandbox smoke passes.
+- Docker/Colima verified locally: Colima VM Ubuntu 24.04 / Docker engine 29.5.2, registry mirror daocloud; worker-runner image built (231MB).
+- Compose sandbox smoke passed: pytest 1/1; container sees only task worktree, host home=false, Hermes secret=false, Docker socket=false, network=blocked(OSError), no secret env vars.
+- Colima bind source must be VM-visible under host-mounted `$HOME`; host `/tmp` is guest tmp. Staging smoke used `TASK_WORKTREE=/Users/rayray/staging_ai_dev/sandbox-worktree`.
 - Hermes board on this account currently tasks=0, so UI keeps honest `connected_empty` and never fabricates T1–T7 tasks.
 
 ## Next
 
-- Docker/Compose isolation smoke once docker+colima are available.
+- Persistent authenticated public tunnel (Pinggy/Serveo ephemeral; Cloudflare Quick Tunnel CN error1015) and JWT/RBAC.
 - Chat SSE / Terminal WS JWT allowlist + audit.
 - GitHub remote onboarding, native PR checks/rulesets application, hosted Actions green evidence.

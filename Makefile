@@ -1,5 +1,7 @@
 NODE_BIN_DIR ?= /Users/rayray/tools/node24/node-v24.24.0-darwin-arm64/bin
 export PATH := $(NODE_BIN_DIR):$(PATH)
+TASK_WORKTREE ?= ./sandbox-worktree
+export TASK_WORKTREE := $(TASK_WORKTREE)
 
 .PHONY: dev test build-web build-docs e2e-ui e2e-docs e2e-execution verify-all compose-api sandbox-smoke clean
 

@@ -31,7 +31,7 @@ services:
     mem_limit: 4g
     cpus: "2.0"
     volumes:
-      - "${TASK_WORKTREE:-/tmp/ai-dev-sandbox-worktree}:/workspace:rw"
+      - "${TASK_WORKTREE:-./sandbox-worktree}:/workspace:rw"
     working_dir: /workspace
 
 volumes:

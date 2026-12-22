@@ -25,3 +25,7 @@ make e2e-docs    # Playwright WebKit docs site 375/768
 - Bind 127.0.0.1; CORS whitelist local origins only.
 - Chat POST and Terminal WS enforce `is_local_host`: public tunnel Host returns 403/close, no anonymous model compute or shell.
 - Mobile baseline: 375/390 bottom tabs, 768+ sidebar; no horizontal overflow and controls ≥44px.
+- Docker/Colima sandbox: task worktree bind source must be VM-visible under host-mounted `$HOME`; host `/tmp` is guest tmp.
+- Compose plugin: Docker CLI needs `~/.docker/cli-plugins/docker-compose`; brew caveat `cliPluginsExtraDirs` did not work on Docker 29.5.
+- Dockerfile `RUN pip install "pytest>=8,<9"`: version spec must be quoted; unquoted sh treats `>` as redirect.
+- Verified sandbox: network none blocks egress; container sees only task worktree, no host home/secrets/Docker socket.

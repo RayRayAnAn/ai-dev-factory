@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlmodel import Session
 
-from app.db import get_session
+from app.db import db_backend, get_session
 from app.settings import APP_PORT, APP_VERSION, db_file_path
 
 router = APIRouter(prefix="/api/health", tags=["health"])
@@ -22,6 +22,7 @@ def health(session: Session = Depends(get_session)):
         "status": "ok" if db_healthy else "degraded",
         "version": APP_VERSION,
         "port": APP_PORT,
-        "db_path": str(db_file_path()),
+        "db_backend": db_backend(),
+        "db_path": str(db_file_path()) if db_backend() == "sqlite" else None,
         "db_healthy": db_healthy,
     }

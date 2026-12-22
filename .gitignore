@@ -5,6 +5,9 @@ __pycache__/
 .pytest_cache/
 .coverage
 *.egg-info/
+.env
+*.pem
+*.key
 
 frontend/dist/
 docs-site/.vitepress/cache/

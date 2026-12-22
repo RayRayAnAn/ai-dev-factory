@@ -4,6 +4,12 @@ TEST_DB_PATH = "/tmp/ai_dev_factory_v01_test.db"
 os.environ["APP_DB_PATH"] = TEST_DB_PATH
 os.environ["APP_PORT"] = "8010"
 
+# Tests must always run on the isolated SQLite fixture DB, never a live
+# PostgreSQL database even if APP_DATABASE_URL is exported in the shell.
+_pg_url_for_integration_test = os.environ.pop("APP_DATABASE_URL", None)
+if _pg_url_for_integration_test:
+    os.environ["AI_DEV_PG_TEST_URL"] = _pg_url_for_integration_test
+
 import pytest
 from fastapi.testclient import TestClient
 

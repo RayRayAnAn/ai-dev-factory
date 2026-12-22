@@ -1,7 +1,9 @@
 # AGENTS.md — AI Dev Factory staging
 
 ## Stack
-- Backend: Python 3.11 (`uv` venv), FastAPI + SQLModel, SQLite MVP; Alembic/PostgreSQL production path is skeleton.
+- Backend: Python 3.11 (`uv` venv), FastAPI + SQLModel, SQLite MVP; PostgreSQL production path verified v0.11 via Compose `postgres` profile + psycopg; app runtime selects backend from `APP_DATABASE_URL`.
+- Alembic v0.11 baseline: revision `aa58084e4176` from SQLModel.metadata (10 app tables); fresh SQLite upgrade/downgrade verified; PostgreSQL live Compose verification: 11 public tables after head, `alembic_version` only after downgrade base; live DB stamped head. Do not claim hosted/production deploy green until real evidence.
+- Tests always use the SQLite fixture DB (`APP_DATABASE_URL` cleared in conftest); PostgreSQL integration test creates/drops its own throwaway DB (`make test-pg`).
 - Frontend: Vue 3 + TypeScript + Vite 7 + TailwindCSS 3, Vue Router hash history, Pinia. Base `/ui/`.
 - Docs: VitePress 1.6, base `/docs-site/`, lifecycle stages `00–08`.
 - CI: GitHub hosted Actions workflow + branch ruleset JSON skeleton; no local Runner.
@@ -36,4 +38,4 @@ make e2e-docs    # Playwright WebKit docs site 375/768
 - Compose plugin: Docker CLI needs `~/.docker/cli-plugins/docker-compose`; brew caveat `cliPluginsExtraDirs` did not work on Docker 29.5.
 - Dockerfile `RUN pip install "pytest>=8,<9"`: version spec must be quoted; unquoted sh treats `>` as redirect.
 - Verified sandbox: network none blocks egress; container sees only task worktree, no host home/secrets/Docker socket.
-- Alembic v0.10 baseline: revision `aa58084e4176` from SQLModel.metadata (10 app tables); fresh SQLite upgrade/downgrade verified; live DB stamped head at 11 tables/revision. `APP_DB_PATH/APP_DATABASE_URL` override env.py; SQLite batch mode. Do not claim PostgreSQL migration green until real DB evidence.
+- Alembic v0.11 baseline: revision `aa58084e4176` from SQLModel.metadata (10 app tables); fresh SQLite upgrade/downgrade verified; live DB stamped head at 11 tables/revision. `APP_DB_PATH/APP_DATABASE_URL` override env.py; SQLite batch mode. PostgreSQL verified live v0.11 via Compose postgres:16 + psycopg 3.3.10 (upgrade head=11 public tables, downgrade base=alembic_version only); runtime `db_backend` reported without credentials. Do not claim PostgreSQL migration green until real DB evidence.

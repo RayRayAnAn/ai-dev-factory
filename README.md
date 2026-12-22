@@ -1,4 +1,4 @@
-# AI Dev Factory v0.8.0-dev
+# AI Dev Factory v0.9.0-dev
 
 Local, runnable AI-native multi-agent development control plane staging prototype.
 Hermes Projects+Kanban remains the orchestration/human-gate source of truth; OpenHands is an optional execution backend and defaults off.
@@ -17,7 +17,7 @@ Legacy Vue-CDN bootstrap remains at `/static/app.js` for fallback only.
 ## Build + verify
 
 ```bash
-make test        # pytest: 62 tests; measured coverage >=80 (84.22% local)
+make test        # pytest: 65 tests; measured coverage >=80 (84.36% local)
 make build-web   # Vue3/TS/Vite/Tailwind production bundle
 make build-docs  # VitePress lifecycle docs site at /docs-site/
 make e2e-ui      # Playwright WebKit: 375/390/768 × 7 routes, overflow + JS errors
@@ -26,9 +26,9 @@ make e2e-execution # Playwright WebKit: real Chat SSE + read-only Terminal at 37
 make verify-all
 ```
 
-## Endpoints (v0.8 staging)
+## Endpoints (v0.9 staging)
 
-- `GET /api/health` — version 0.8.0-dev, SQLite health
+- `GET /api/health` — version 0.9.0-dev, SQLite health
 - Projects: `GET/POST/DELETE /api/projects`, `GET /api/projects/{id}`
 - Features: `GET/POST /api/features`, `PATCH /api/features/{id}/status`
 - Feature→Task plan: `POST/GET /api/features/{id}/plan`; deterministic six-role draft, H1/H2 gates explicit, dispatch always not_dispatched (no Hermes task_id).
@@ -41,6 +41,7 @@ make verify-all
 - Chat SSE: `GET /api/chat/config`, `POST /api/chat`; proxies local `/v1/chat/completions` with thinking_budget
 - Terminal WS: `GET /api/workspace/terminal/config`, `/api/workspace/terminal?project_id=`; read-only allowlist
 - GitHub webhook: `GET /api/github/config|deliveries`, `POST /api/github/webhook`; HMAC SHA256 required, dedup by X-GitHub-Delivery
+- GitHub repo readiness: `GET /api/github/repo-readiness`; parse ci.yml jobs + ruleset required checks match, remote names only (no URLs/credentials), `actions_green=false` until real hosted evidence.
 - Cron plan: `GET /api/cron/plan?project_id=`; safe `.cronjobs.yaml` parse only, runner disabled
 - Model registry: `GET/POST /api/models`, `PATCH /api/models/{id}`, `POST /api/models/{id}/test`; local loopback/RFC1918 only
 - Agent registry: `GET /api/agents/templates` (六角色), `GET/POST /api/agents`; template-only, no fake spawn
@@ -52,6 +53,7 @@ make verify-all
 - No RBAC/auth yet; staging binds 0.0.0.0 for RFC1918 LAN access, public tunnel Host remains blocked.
 - GitHub repo/remote/rulesets are not created or pushed from staging; CI workflow and ruleset JSON are repo-ready skeletons.
 - GitHub webhook HMAC/dedup verified locally with dummy secret; live `GITHUB_WEBHOOK_SECRET` absent → 503 honest, no fabricated delivery. No remote repo/ruleset yet.
+- GitHub repo readiness verified live: ci.yml parsed 4 jobs backend-tests/docs-build/frontend-build/secret-scan; ruleset required checks match=true; remote names=[] (local skeleton not pushed); head=86a693e; `actions_green=false` — no hosted Actions evidence, never fake green.
 - Git-backed Cron plan verified live: `.cronjobs.yaml` parsed 2 jobs; runner_enabled=false, no local scheduler claim.
 - Model registry verified live: `V4.1-oQ2e local` id=1, key_presence=true without echo; real POST test `127.0.0.1:8000/v1/models` HTTP200, ids V4.1-oQ2e/Qwen38-27B-bf16, latency30ms.
 - Agent registry: six role templates actual; live `dev-ray-local` profile status=unlinked, `spawn_supported=false`, no fake Hermes worker/gateway.

@@ -241,3 +241,19 @@ export interface FeaturePlanGateResponse {
   human_gates: HumanGate[];
   dispatch: DispatchState;
 }
+
+
+export interface GithubReadiness {
+  status: 'repo_ready_not_pushed' | 'remote_configured_actions_unverified'
+    | 'repo_skeleton_missing' | 'repo_skeleton_invalid';
+  workflow_exists: boolean;
+  jobs?: string[];
+  ruleset_exists: boolean;
+  required_status_checks?: string[];
+  required_checks_match?: boolean;
+  remote_configured?: boolean;
+  remote_names?: string[];
+  head_commit?: string | null;
+  actions_green: boolean;
+  reason: string;
+}

@@ -3,12 +3,13 @@ import { computed, onMounted, ref } from 'vue';
 import Icon from '../components/Icon.vue';
 import { fetchJson } from '../api.ts';
 import { useAppStore } from '../stores/app.ts';
-import type { AgentTemplatesResponse, CronPlan, GithubConfig, ModelsResponse } from '../types.ts';
+import type { AgentTemplatesResponse, CronPlan, GithubConfig, GithubReadiness, ModelsResponse } from '../types.ts';
 
 const store = useAppStore();
 
 const githubConfig = ref<GithubConfig | null>(null);
 const cronPlan = ref<CronPlan | null>(null);
+const githubReadiness = ref<GithubReadiness | null>(null);
 const modelsRegistry = ref<ModelsResponse | null>(null);
 const agentTemplates = ref<AgentTemplatesResponse | null>(null);
 
@@ -40,6 +41,11 @@ async function loadIntegrations(): Promise<void> {
     agentTemplates.value = await fetchJson<AgentTemplatesResponse>('/api/agents/templates');
   } catch {
     agentTemplates.value = null;
+  }
+  try {
+    githubReadiness.value = await fetchJson<GithubReadiness>('/api/github/repo-readiness');
+  } catch {
+    githubReadiness.value = null;
   }
 }
 
@@ -208,6 +214,9 @@ const cronTone = computed(() => {
         <div><dt>GitHub HMAC</dt><dd>{{ githubConfig?.secret_configured ? '已配置（不回显）' : '未配置 → 503拒绝' }}</dd></div>
         <div><dt>Webhook接收</dt><dd>{{ githubConfig?.accepting_webhooks ? '开启' : '关闭' }}</dd></div>
         <div><dt>Delivery台账</dt><dd>{{ githubConfig?.deliveries_total ?? 0 }} · X-GitHub-Delivery dedup</dd></div>
+        <div><dt>CI workflow</dt><dd>{{ githubReadiness?.workflow_exists ? ((githubReadiness.jobs ?? []).join(' · ') || 'jobs未声明') : '缺失' }}</dd></div>
+        <div><dt>Ruleset</dt><dd>{{ githubReadiness?.ruleset_exists ? (githubReadiness.required_checks_match ? 'valid · checks匹配' : 'invalid · checks不匹配') : '缺失' }}</dd></div>
+        <div><dt>Remote / Actions</dt><dd>{{ githubReadiness?.remote_configured ? '已配 remote · 未验绿证' : '本地骨架 · 未推送远端' }} · green={{ githubReadiness?.actions_green ? 'true' : 'false(不伪造)' }}</dd></div>
         <div><dt>Cron plan</dt><dd>{{ cronLabel }}</dd></div>
         <div><dt>计划条数</dt><dd>{{ cronPlan?.count ?? 0 }}</dd></div>
         <div><dt>Runner</dt><dd>{{ cronPlan?.runner_enabled ? '启用' : '未启用（只解析）' }}</dd></div>

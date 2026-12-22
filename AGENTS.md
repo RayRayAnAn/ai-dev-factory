@@ -25,6 +25,7 @@ make e2e-docs    # Playwright WebKit docs site 375/768
 - Bind 0.0.0.0 for staging RFC1918 LAN; Chat POST/Terminal WS allow private LAN Host but public tunnel Host returns 403/close.
 - Chat POST and Terminal WS enforce `is_local_host`: public tunnel Host returns 403/close, no anonymous model compute or shell.
 - GitHub webhook: secret absent →503 honest; invalid HMAC→403; dedup X-GitHub-Delivery unique table, store only safe metadata (repo/action/ref/pr).
+- GitHub repo readiness: parse ci.yml jobs + ruleset required_status_checks; mismatch → `repo_skeleton_invalid`; only remote names returned (never URLs/credentials); `actions_green=false` until real hosted Actions evidence.
 - Cron plan: `.cronjobs.yaml` safe YAML, max64KB; runner_enabled=false — parse only, never claim local scheduling.
 - Model registry: loopback/RFC1918 endpoints only; `api_key_env` stores env name not secret value; test connection response never echoes key.
 - Agent registry: six role templates, `spawn_supported=false`, profiles start `unlinked`; never claim Hermes worker/gateway spawn.

@@ -129,6 +129,11 @@ def test_document_publish_writes_audit(client, project):
             "content_md": "# 发布记录",
         },
     ).json()
+    approval = client.post(
+        f"/api/docs/{doc['id']}/approve",
+        json={"reviewer_name": "review-master", "decision": "approved"},
+    )
+    assert approval.status_code == 201
     published = client.patch(f"/api/docs/{doc['id']}/status", json={"status": "published"})
     assert published.status_code == 200
 

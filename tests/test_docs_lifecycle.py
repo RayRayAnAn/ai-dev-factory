@@ -34,6 +34,13 @@ def test_document_content_update_and_lifecycle(client, project):
     assert review.json()["status"] == "review"
     assert review.json()["version"] == 2
 
+    approval = client.post(
+        f"/api/docs/{doc['id']}/approve",
+        json={"reviewer_name": "review-master", "decision": "approved"},
+    )
+    assert approval.status_code == 201
+    assert approval.json()["version"] == 2
+
     published = client.patch(f"/api/docs/{doc['id']}/status", json={"status": "published"})
     assert published.status_code == 200
     body = published.json()

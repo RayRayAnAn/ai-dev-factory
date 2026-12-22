@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-APP_VERSION = "0.14.0-dev"
+APP_VERSION = "0.15.0-dev"
 APP_PORT = int(os.getenv("APP_PORT", "8010"))
 DB_PATH_ENV = os.getenv("APP_DB_PATH", ".data/app.db")
 

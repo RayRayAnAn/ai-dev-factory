@@ -2,7 +2,7 @@
 
 ## Stack
 - Backend: Python 3.11 (`uv` venv), FastAPI + SQLModel, SQLite MVP; PostgreSQL production path verified v0.11 via Compose `postgres` profile + psycopg; app runtime selects backend from `APP_DATABASE_URL`.
-- Alembic v0.14: baseline `aa58084e4176` + incremental `f221cccfe7c3` (auditlog); SQLite/PostgreSQL upgrade head verified 12 public tables incl alembic_version; downgrade base leaves alembic_version only. Do not claim hosted/production deploy green until real evidence.
+- Alembic v0.15: baseline `aa58084e4176` + `f221cccfe7c3` (auditlog) + `bbb13f190843` (taskartifact/featurehistory/docversion/docapproval, feature reviewed_by/review_at); SQLite/PostgreSQL upgrade head verified 16 public tables incl alembic_version; downgrade base leaves alembic_version only. Do not claim hosted/production deploy green until real evidence.
 - Tests always use the SQLite fixture DB (`APP_DATABASE_URL` cleared in conftest); PostgreSQL integration test creates/drops its own throwaway DB (`make test-pg`).
 - Frontend: Vue 3 + TypeScript + Vite 7 + TailwindCSS 3, Vue Router hash history, Pinia. Base `/ui/`.
 - Docs: VitePress 1.6, base `/docs-site/`, lifecycle stages `00–08`.
@@ -36,6 +36,9 @@ make e2e-docs    # Playwright WebKit docs site 375/768
 - Agent registry: six role templates, `spawn_supported=false`, profiles start `unlinked`; never claim Hermes worker/gateway spawn.
 - Feature→Task plan: deterministic six-role draft; H1/H2 states explicit (H2 always pending), `dispatch_status=not_dispatched`; never fabricate Hermes task_id/Kanban cards.
 - Feature plan gates: `POST /api/features/{id}/plan/H1|H2` requires non-empty reviewer_name; decision_key idempotent per plan+gate; even H1+H2 approved still dispatch=not_dispatched, no auto-approval.
+- Feature review v0.15: `POST /api/features/{id}/review` requires reviewer (blank→422), sets reviewed_by/review_at, 待审查→待派发; dispatch still honest not_dispatched (no Hermes task_id); history table records reviewed/status_change/dispatch_requested.
+- Task artifacts v0.15: evidence_status=complete only when commit_sha/diff_path/test_log/pipeline_url/coverage all present; missing_json lists gaps; never fabricate evidence.
+- Doc gate v0.15: publish requires an approved `docapproval` for the current doc.version else 409 doc_approval_required; publish increments version and writes `docversion` snapshot with approver; rejected approval does not unlock.
 - Mobile baseline: 375/390 bottom tabs, 768+ sidebar; no horizontal overflow and controls ≥44px.
 - Docker/Colima sandbox: task worktree bind source must be VM-visible under host-mounted `$HOME`; host `/tmp` is guest tmp.
 - Compose plugin: Docker CLI needs `~/.docker/cli-plugins/docker-compose`; brew caveat `cliPluginsExtraDirs` did not work on Docker 29.5.

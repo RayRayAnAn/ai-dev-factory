@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from sqlmodel import Session, select
 
 from app.audit import record_audit
 
 from app.db import get_session
-from app.models import DOC_STAGES, DOC_STATUSES, Document, DocumentCreate, DocumentStatusUpdate, DocumentUpdate, Project
+from app.models import DOC_STAGES, DOC_STATUSES, DocApproval, DocApproveCreate, Document, DocumentCreate, DocumentStatusUpdate, DocumentUpdate, DocVersion, Project
 
 router = APIRouter(prefix="/api/docs", tags=["docs"])
 
@@ -75,6 +76,67 @@ def update_document(doc_id: int, payload: DocumentUpdate, session: Session = Dep
     return doc
 
 
+@router.post("/{doc_id}/approve", status_code=201)
+def approve_document(
+    doc_id: int,
+    payload: DocApproveCreate,
+    session: Session = Depends(get_session),
+):
+    reviewer_name = payload.reviewer_name.strip()
+    if not reviewer_name:
+        raise HTTPException(status_code=422, detail="reviewer_name_required")
+    if payload.decision not in {"approved", "rejected"}:
+        raise HTTPException(status_code=400, detail="decision 必须是 approved/rejected")
+    doc = session.get(Document, doc_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="文档不存在")
+    approval = DocApproval(
+        doc_id=doc.id,
+        version=doc.version,
+        reviewer_name=reviewer_name,
+        decision=payload.decision,
+    )
+    session.add(approval)
+    session.commit()
+    record_audit(
+        f"document_{payload.decision}",
+        actor=reviewer_name,
+        role="approver",
+        target_type="document",
+        target_id=doc.id,
+        detail={"version": doc.version, "decision": payload.decision},
+    )
+    session.refresh(approval)
+    return {"status": "recorded", "doc_id": doc.id, "version": approval.version,
+            "reviewer_name": reviewer_name, "decision": payload.decision}
+
+
+@router.get("/{doc_id}/versions")
+def list_doc_versions(doc_id: int, session: Session = Depends(get_session)):
+    doc = session.get(Document, doc_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="文档不存在")
+    rows = session.exec(
+        select(DocVersion).where(DocVersion.doc_id == doc_id).order_by(DocVersion.version.desc())
+    ).all()
+    return {"status": "ok", "doc_id": doc_id, "count": len(rows),
+            "items": [{"version": r.version, "status": r.status, "approver": r.approver,
+                       "created_at": r.created_at.isoformat()} for r in rows]}
+
+
+@router.get("/{doc_id}/approvals")
+def list_doc_approvals(doc_id: int, session: Session = Depends(get_session)):
+    doc = session.get(Document, doc_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="文档不存在")
+    rows = session.exec(
+        select(DocApproval).where(DocApproval.doc_id == doc_id).order_by(DocApproval.id.desc())
+    ).all()
+    return {"status": "ok", "doc_id": doc_id, "count": len(rows),
+            "items": [{"id": r.id, "version": r.version, "reviewer_name": r.reviewer_name,
+                       "decision": r.decision, "created_at": r.created_at.isoformat()} for r in rows]}
+
+
 @router.patch("/{doc_id}/status")
 def update_document_status(doc_id: int, payload: DocumentStatusUpdate, session: Session = Depends(get_session)):
     if payload.status not in DOC_STATUSES:
@@ -83,14 +145,41 @@ def update_document_status(doc_id: int, payload: DocumentStatusUpdate, session: 
     if doc is None:
         raise HTTPException(status_code=404, detail="文档不存在")
     previous = doc.status
-    doc.status = payload.status
+    approver_name: str | None = None
     if payload.status == "published" and previous != "published":
+        approved = session.exec(
+            select(DocApproval).where(
+                DocApproval.doc_id == doc.id,
+                DocApproval.version == doc.version,
+                DocApproval.decision == "approved",
+            )
+        ).first()
+        if approved is None:
+            return JSONResponse(
+                status_code=409,
+                content={
+                    "code": "doc_approval_required",
+                    "detail": f"文档 v{doc.version} 无 approved 审批记录；禁止跳过人工评审直接发布。",
+                },
+            )
+        approver_name = approved.reviewer_name
+        doc.status = payload.status
         doc.version += 1
+        snapshot = DocVersion(
+            doc_id=doc.id,
+            version=doc.version,
+            status="published",
+            content_md=doc.content_md,
+            approver=approver_name,
+        )
+        session.add(snapshot)
+    else:
+        doc.status = payload.status
     session.add(doc)
     session.commit()
     record_audit(
         "document_status_change",
-        actor=(doc.owner or "anonymous"),
+        actor=(doc.owner or approver_name or "anonymous"),
         role="approver" if payload.status in {"review", "published"} else None,
         target_type="document",
         target_id=doc.id,

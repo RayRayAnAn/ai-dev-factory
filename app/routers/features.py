@@ -13,9 +13,11 @@ from app.models import (
     FEATURE_STATUSES,
     Feature,
     FeatureCreate,
+    FeatureHistory,
     FeaturePlanGateApprove,
     FeaturePlanGateDecision,
     FeaturePlanRequest,
+    FeatureReviewRequest,
     FeatureStatusUpdate,
     FeatureTaskDraft,
     Project,
@@ -155,12 +157,28 @@ def update_feature_status(feature_id: int, payload: FeatureStatusUpdate, session
     feature = session.get(Feature, feature_id)
     if feature is None:
         raise HTTPException(status_code=404, detail="Feature不存在")
+    previous = feature.status
     feature.status = payload.status
     from app.db import utcnow
 
     feature.updated_at = utcnow()
     session.add(feature)
+    history = FeatureHistory(
+        feature_id=feature_id,
+        action="status_change",
+        actor=(feature.reviewed_by or "anonymous"),
+        previous_status=previous,
+        new_status=payload.status,
+    )
+    session.add(history)
     session.commit()
+    record_audit(
+        "feature_status_change",
+        actor=(feature.reviewed_by or "anonymous"),
+        target_type="feature",
+        target_id=feature_id,
+        detail={"previous": previous, "new": payload.status},
+    )
     session.refresh(feature)
     return feature
 
@@ -341,3 +359,92 @@ def approve_feature_plan_gate(
         "human_gates": human_gates(h1_approved, h2_approved),
         "dispatch": dispatch_state(),
     }
+
+
+@router.post("/{feature_id}/review")
+def review_feature(
+    feature_id: int,
+    payload: FeatureReviewRequest,
+    session: Session = Depends(get_session),
+):
+    reviewer_name = payload.reviewer_name.strip()
+    if not reviewer_name:
+        raise HTTPException(status_code=422, detail="reviewer_name_required")
+    feature = session.get(Feature, feature_id)
+    if feature is None:
+        raise HTTPException(status_code=404, detail="Feature不存在")
+    previous = feature.status
+    reviewed_at = utcnow()
+    feature.reviewed_by = reviewer_name
+    feature.review_at = reviewed_at
+    if previous == "待审查":
+        feature.status = "待派发"
+    session.add(feature)
+    history = FeatureHistory(
+        feature_id=feature_id,
+        action="reviewed",
+        actor=reviewer_name,
+        previous_status=previous,
+        new_status=feature.status,
+    )
+    session.add(history)
+    session.commit()
+    record_audit(
+        "feature_review",
+        actor=reviewer_name,
+        role="approver",
+        target_type="feature",
+        target_id=feature_id,
+        detail={"previous": previous, "new": feature.status},
+    )
+    session.refresh(feature)
+    return {"status": "reviewed", "feature_id": feature_id, "feature": feature}
+
+
+@router.post("/{feature_id}/dispatch")
+def request_dispatch(feature_id: int, session: Session = Depends(get_session)):
+    feature = session.get(Feature, feature_id)
+    if feature is None:
+        raise HTTPException(status_code=404, detail="Feature不存在")
+    if not feature.reviewed_by:
+        raise HTTPException(status_code=409, detail="review_required")
+    history = FeatureHistory(
+        feature_id=feature_id,
+        action="dispatch_requested",
+        actor=feature.reviewed_by,
+        previous_status=feature.status,
+        new_status=feature.status,
+    )
+    session.add(history)
+    session.commit()
+    return {
+        "status": "not_dispatched",
+        "feature_id": feature_id,
+        "reviewed_by": feature.reviewed_by,
+        "reason": "Hermes Kanban dispatch adapter 未接入；不伪造 task_id/worker/gateway。",
+        "dispatch": dispatch_state(),
+    }
+
+
+def serialize_history(item: FeatureHistory) -> dict[str, Any]:
+    return {
+        "id": item.id,
+        "feature_id": item.feature_id,
+        "action": item.action,
+        "actor": item.actor,
+        "previous_status": item.previous_status,
+        "new_status": item.new_status,
+        "created_at": item.created_at.isoformat(),
+    }
+
+
+@router.get("/{feature_id}/history")
+def feature_history(feature_id: int, session: Session = Depends(get_session)):
+    feature = session.get(Feature, feature_id)
+    if feature is None:
+        raise HTTPException(status_code=404, detail="Feature不存在")
+    rows = session.exec(
+        select(FeatureHistory).where(FeatureHistory.feature_id == feature_id).order_by(FeatureHistory.id)
+    ).all()
+    return {"status": "ok", "feature_id": feature_id, "count": len(rows),
+            "items": [serialize_history(row) for row in rows]}

@@ -36,6 +36,8 @@ class Feature(SQLModel, table=True):
     module: Optional[str] = None
     priority: str = "M"
     status: str = "待审查"  # 待审查/待派发/开发中
+    reviewed_by: Optional[str] = None
+    review_at: Optional[datetime] = None
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
@@ -238,6 +240,69 @@ class DocumentUpdate(SQLModel):
 
 class DocumentStatusUpdate(SQLModel):
     status: str
+
+
+class FeatureReviewRequest(SQLModel):
+    reviewer_name: str  # explicit human identity; empty rejected
+
+
+class TaskArtifactCreate(SQLModel):
+    task_id: str  # Hermes Kanban card ref only; no duplicate task table
+    project_id: Optional[int] = None
+    commit_sha: Optional[str] = None
+    diff_path: Optional[str] = None
+    test_log: Optional[str] = None
+    pipeline_url: Optional[str] = None
+    coverage: Optional[float] = Field(default=None, ge=0, le=100)
+
+
+class DocApproveCreate(SQLModel):
+    reviewer_name: str
+    decision: str = "approved"  # approved/rejected
+
+
+class TaskArtifact(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    task_id: str = Field(index=True)  # Hermes card reference, not duplicated
+    project_id: Optional[int] = Field(default=None, index=True)
+    commit_sha: Optional[str] = None
+    diff_path: Optional[str] = None
+    test_log: Optional[str] = None
+    pipeline_url: Optional[str] = None
+    coverage: Optional[float] = None
+    evidence_status: str = "incomplete"  # complete only when all required evidence present
+    missing_json: str = "[]"
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class FeatureHistory(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    feature_id: int = Field(index=True)
+    action: str = Field(index=True)  # reviewed/status_change/dispatch_requested
+    actor: Optional[str] = None
+    previous_status: Optional[str] = None
+    new_status: Optional[str] = None
+    detail_json: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class DocVersion(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    doc_id: int = Field(index=True)
+    version: int
+    status: str
+    content_md: str = ""
+    approver: Optional[str] = None
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class DocApproval(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    doc_id: int = Field(index=True)
+    version: int
+    reviewer_name: str
+    decision: str  # approved/rejected
+    created_at: datetime = Field(default_factory=utcnow)
 
 
 class AuditLog(SQLModel, table=True):

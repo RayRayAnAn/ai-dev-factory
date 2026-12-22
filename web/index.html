@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3ee">
+  <title>AI Dev Factory · 本地控制面</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div id="app" :aria-busy="loading ? 'true' : 'false'">
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+
+  <header class="topbar">
+    <div class="brand-lockup" role="button" tabindex="0" @click="setView('dashboard')" @keydown.enter.prevent="setView('dashboard')">
+      <span class="brand-mark" aria-hidden="true">AD</span>
+      <span class="brand-text">
+        <strong>AI Dev Factory</strong>
+        <small class="brand-sub">本地控制面 · v{{ health.version || '0.1' }}</small>
+      </span>
+    </div>
+
+    <span class="status-pill" :class="healthBadgeClass">
+      <i class="live-dot" aria-hidden="true"></i>
+      {{ healthLabel }}
+    </span>
+
+    <button class="icon-btn" type="button" :disabled="loading" aria-label="刷新数据" title="刷新数据" @click="refresh">
+      <svg class="refresh-icon" :class="{ spinning: loading }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>
+      </svg>
+    </button>
+  </header>
+
+  <div v-if="loading" class="loading-track" aria-hidden="true"><span></span></div>
+
+  <div class="main-layout">
+    <nav class="side-nav" aria-label="主导航">
+      <p class="nav-heading">工作区</p>
+      <button v-for="item in navItems" :key="'side-' + item.key" class="side-link"
+        type="button" :class="{ active: view === item.key }"
+        :aria-current="view === item.key ? 'page' : null" @click="setView(item.key)">
+        <span class="nav-icon" v-html="item.icon"></span>
+        <span>{{ item.label }}</span>
+      </button>
+    </nav>
+
+    <main id="main-content" class="content">
+      <div v-if="error" class="alert-card" role="alert">
+        <div>
+          <strong>操作未完成</strong>
+          <p>{{ error }}</p>
+        </div>
+        <button class="icon-btn alert-close" type="button" aria-label="关闭错误提示" @click="dismissError">×</button>
+      </div>
+
+      <section v-if="view === 'dashboard'" class="panel hero">
+        <div class="hero-copy">
+          <p class="eyebrow">LOCAL CONTROL PLANE</p>
+          <h1>本地控制面总览</h1>
+          <p class="hero-text">项目、文档、Feature 与 Hermes Kanban 投影的统一入口。数据来自本机 API，未接入的适配器会明确标注。</p>
+          <div class="hero-actions">
+            <button class="btn primary" type="button" @click="setView('projects')">进入项目 registry</button>
+            <button class="btn ghost" type="button" @click="setView('board')">查看 Board 投影</button>
+          </div>
+        </div>
+
+        <aside class="hero-signals" aria-label="系统状态">
+          <span class="signal-kicker">实时信号</span>
+          <div class="signal-row"><span>API / DB</span><b :class="['badge', healthBadgeClass]">{{ healthLabel }}</b></div>
+          <div class="signal-row"><span>Hermes 适配器</span><b :class="['badge', badgeClass(cards.status)]">{{ adapterLabel(cards.status) }}</b></div>
+          <div class="signal-row"><span>执行默认层</span><b>{{ executionConfig.default_backend }}</b></div>
+          <p class="signal-note">OpenHands 仅可选：{{ executionConfig.openhands.enabled_for_execution ? '已开启' : '默认关闭' }} · pin {{ executionConfig.openhands.version_pin }}</p>
+        </aside>
+
+        <div class="stats-grid">
+          <article class="stat-card"><span>项目</span><strong>{{ projects.length }}</strong><small>registry</small></article>
+          <article class="stat-card"><span>文档</span><strong>{{ docs.length }}</strong><small>9阶段台账</small></article>
+          <article class="stat-card"><span>Feature</span><strong>{{ features.length }}</strong><small>backlog</small></article>
+          <article class="stat-card" :class="{ hot: projection.counts.needs_you > 0 }"><span>需要你</span><strong>{{ projection.counts.needs_you }}</strong><small>人工闸门</small></article>
+          <article class="stat-card"><span>Hermes任务</span><strong>{{ projection.counts.total }}</strong><small>真实投影</small></article>
+        </div>
+
+        <div class="dashboard-columns">
+          <section class="info-card">
+            <div class="card-head"><h2>Hermes Kanban 适配器</h2><span :class="['badge', badgeClass(cards.status)]">{{ adapterLabel(cards.status) }}</span></div>
+            <dl class="meta-grid compact">
+              <div><dt>board</dt><dd>{{ cards.board }}</dd></div>
+              <div><dt>status</dt><dd><code>{{ cards.status }}</code></dd></div>
+            </dl>
+            <p class="muted">{{ cards.reason || '当前仅展示真实 Hermes DB；未接线时不会伪造任务。' }}</p>
+          </section>
+
+          <section class="info-card">
+            <div class="card-head"><h2>执行适配器</h2><span class="badge badge-neutral">ExecutionAdapter</span></div>
+            <dl class="meta-grid compact">
+              <div><dt>默认 backend</dt><dd>{{ executionConfig.default_backend }}</dd></div>
+              <div><dt>允许 backend</dt><dd>{{ executionConfig.allowed_backends.join(' · ') || '-' }}</dd></div>
+              <div><dt>OpenHands opt-in</dt><dd>{{ executionConfig.openhands.enabled_for_execution ? '开启' : '关闭(默认)' }}</dd></div>
+            </dl>
+            <p class="muted">Hermes 只链接真实 Kanban card；OpenHands 仅 REST 可选适配，不改其后端源码。</p>
+          </section>
+        </div>
+      </section>
+
+      <section v-if="view === 'projects'" class="panel">
+        <header class="page-head">
+          <div>
+            <p class="eyebrow">PROJECT REGISTRY</p>
+            <h1>项目</h1>
+            <p class="page-sub">{{ projects.length }} 个本地项目 · workspace 与默认分支</p>
+          </div>
+          <button class="btn ghost" type="button" @click="toggleForm('projects')">{{ formsOpen.projects ? '收起表单' : '＋ 新建项目' }}</button>
+        </header>
+
+        <div v-if="formsOpen.projects" class="form-card">
+          <div class="form-head"><h2>新建项目</h2><p>最小 registry：名称、slug 与 workspace root。</p></div>
+          <form class="form-grid" @submit.prevent="createProject">
+            <label class="field"><span class="field-label">项目名 <b>*</b></span><input v-model.trim="projectForm.name" required placeholder="AI Dev Factory"><small class="field-hint">显示名称</small></label>
+            <label class="field"><span class="field-label">slug <b>*</b></span><input v-model.trim="projectForm.slug" required placeholder="ai-dev-factory"><small class="field-hint">唯一、小写 URL 标识</small></label>
+            <label class="field span2"><span class="field-label">Workspace Root <b>*</b></span><input v-model.trim="projectForm.workspace_root" required placeholder="/Users/rayray/staging_ai_dev"><small class="field-hint">本机项目绝对路径</small></label>
+            <div class="form-actions"><button class="btn primary" type="submit" :disabled="loading">{{ loading ? '创建中…' : '建项目' }}</button></div>
+          </form>
+        </div>
+
+        <div v-if="projects.length" class="entity-grid">
+          <article v-for="p in projects" :key="'project-' + p.id" class="entity-card">
+            <div class="card-head"><h3>{{ p.name }}</h3><span class="chip">#{{ p.id }}</span></div>
+            <dl class="meta-grid">
+              <div><dt>slug</dt><dd><code>{{ p.slug }}</code></dd></div>
+              <div><dt>默认分支</dt><dd>{{ p.default_branch }}</dd></div>
+              <div class="span2"><dt>Workspace</dt><dd class="path">{{ p.workspace_root }}</dd></div>
+            </dl>
+          </article>
+        </div>
+
+        <div v-else class="empty-state">
+          <span class="empty-icon" aria-hidden="true">◇</span>
+          <h2>还没有项目</h2>
+          <p>先在本地 registry 建第一个项目，后续文档、Feature 与 Board 才有归属。</p>
+          <button class="btn primary" type="button" @click="toggleForm('projects')">＋ 新建第一个项目</button>
+        </div>
+      </section>
+
+      <section v-if="view === 'docs'" class="panel">
+        <header class="page-head">
+          <div>
+            <p class="eyebrow">DOCUMENT REGISTRY</p>
+            <h1>文档台账</h1>
+            <p class="page-sub">{{ docs.length }} 份文档 · 00–08 阶段与 Markdown</p>
+          </div>
+          <button class="btn ghost" type="button" @click="toggleForm('docs')">{{ formsOpen.docs ? '收起表单' : '＋ 新建文档' }}</button>
+        </header>
+
+        <div v-if="formsOpen.docs" class="form-card">
+          <div class="form-head"><h2>新建文档</h2><p>绑定项目、选择阶段；正文可稍后补。</p></div>
+          <form class="form-grid" @submit.prevent="createDoc">
+            <p v-if="!projects.length" class="form-hint span2">暂无项目，请先在“项目”页创建 registry。</p>
+            <label class="field"><span class="field-label">项目 <b>*</b></span>
+              <select v-model.number="docForm.project_id" required :disabled="!projects.length">
+                <option disabled value="">选择项目</option>
+                <option v-for="p in projects" :key="'doc-p-' + p.id" :value="p.id">{{ p.name }}</option>
+              </select>
+            </label>
+            <label class="field"><span class="field-label">阶段 <b>*</b></span>
+              <select v-model="docForm.stage" required><option v-for="s in stages" :key="'stage-' + s" :value="s">{{ s }} 阶段</option></select>
+            </label>
+            <label class="field"><span class="field-label">标题 <b>*</b></span><input v-model.trim="docForm.title" required placeholder="立项文档"></label>
+            <label class="field"><span class="field-label">负责人</span><input v-model.trim="docForm.owner" placeholder="dev-ray"><small class="field-hint">可选</small></label>
+            <div class="form-actions"><button class="btn primary" type="submit" :disabled="!projects.length || loading">{{ loading ? '创建中…' : '建文档' }}</button></div>
+          </form>
+        </div>
+
+        <div v-if="docs.length" class="entity-grid">
+          <article v-for="d in docs" :key="'doc-' + d.id" class="entity-card">
+            <div class="card-head"><span class="chip stage-chip">{{ d.stage }}</span><h3>{{ d.title }}</h3></div>
+            <dl class="meta-grid compact">
+              <div><dt>状态</dt><dd><span :class="['badge', badgeClass(d.status)]">{{ d.status }}</span></dd></div>
+              <div><dt>版本</dt><dd>v{{ d.version }}</dd></div>
+              <div><dt>负责人</dt><dd>{{ d.owner || '未指派' }}</dd></div>
+            </dl>
+            <details class="doc-details">
+              <summary>查看 Markdown</summary>
+              <pre>{{ d.content_md || '（正文为空）' }}</pre>
+            </details>
+          </article>
+        </div>
+
+        <div v-else class="empty-state">
+          <span class="empty-icon" aria-hidden="true">▤</span>
+          <h2>还没有文档</h2>
+          <p v-if="!projects.length">先建一个项目，再登记阶段文档。</p>
+          <p v-else>当前 00–08 阶段台账为空；可以直接新建第一份文档。</p>
+          <button class="btn primary" type="button" @click="!projects.length ? setView('projects') : toggleForm('docs')">{{ projects.length ? '＋ 新建第一份文档' : '去建项目' }}</button>
+        </div>
+      </section>
+
+      <section v-if="view === 'features'" class="panel">
+        <header class="page-head">
+          <div>
+            <p class="eyebrow">FEATURE BACKLOG</p>
+            <h1>Feature backlog</h1>
+            <p class="page-sub">{{ features.length }} 条 · 待审查 / 待派发 / 开发中</p>
+          </div>
+          <button class="btn ghost" type="button" @click="toggleForm('features')">{{ formsOpen.features ? '收起表单' : '＋ 新建 Feature' }}</button>
+        </header>
+
+        <div v-if="formsOpen.features" class="form-card">
+          <div class="form-head"><h2>新建 Feature</h2><p>登记标题与模块；初始状态为待审查。</p></div>
+          <form class="form-grid" @submit.prevent="createFeature">
+            <p v-if="!projects.length" class="form-hint span2">暂无项目，Feature 必须归属一个项目。</p>
+            <label class="field"><span class="field-label">项目 <b>*</b></span>
+              <select v-model.number="featureForm.project_id" required :disabled="!projects.length">
+                <option disabled value="">选择项目</option>
+                <option v-for="p in projects" :key="'feat-p-' + p.id" :value="p.id">{{ p.name }}</option>
+              </select>
+            </label>
+            <label class="field"><span class="field-label">标题 <b>*</b></span><input v-model.trim="featureForm.title" required placeholder="项目 registry CRUD"></label>
+            <label class="field"><span class="field-label">模块</span><input v-model.trim="featureForm.module" placeholder="projects"><small class="field-hint">可选</small></label>
+            <div class="form-actions"><button class="btn primary" type="submit" :disabled="!projects.length || loading">{{ loading ? '创建中…' : '建 Feature' }}</button></div>
+          </form>
+        </div>
+
+        <div v-if="features.length" class="entity-grid">
+          <article v-for="f in features" :key="'feature-' + f.id" class="entity-card">
+            <div class="card-head"><h3>{{ f.title }}</h3><span :class="['badge', badgeClass(f.status)]">{{ f.status }}</span></div>
+            <dl class="meta-grid compact">
+              <div><dt>模块</dt><dd>{{ f.module || '未归属' }}</dd></div>
+              <div><dt>优先级</dt><dd><span class="chip">{{ f.priority }}</span></dd></div>
+            </dl>
+            <label class="inline-control"><span>推进状态</span>
+              <select :value="f.status" :disabled="loading" @change="setFeatureStatus(f.id, $event.target.value)">
+                <option v-for="s in featureStatuses" :key="'fstat-' + s" :value="s">{{ s }}</option>
+              </select>
+            </label>
+          </article>
+        </div>
+
+        <div v-else class="empty-state">
+          <span class="empty-icon" aria-hidden="true">✦</span>
+          <h2>backlog 还是空的</h2>
+          <p v-if="!projects.length">先建项目，再把需求拆成 Feature。</p>
+          <p v-else>从第一条待审查 Feature 开始，逐步推进到待派发与开发中。</p>
+          <button class="btn primary" type="button" @click="!projects.length ? setView('projects') : toggleForm('features')">{{ projects.length ? '＋ 新建第一条 Feature' : '去建项目' }}</button>
+        </div>
+      </section>
+
+      <section v-if="view === 'cards'" class="panel">
+        <header class="page-head">
+          <div>
+            <p class="eyebrow">HERMES KANBAN</p>
+            <h1>Kanban 接线状态</h1>
+            <p class="page-sub">真实 Hermes DB 是闸门事实源；v0.1 只读、不伪造。</p>
+          </div>
+          <span :class="['badge', badgeClass(cards.status)]">{{ adapterLabel(cards.status) }}</span>
+        </header>
+
+        <div class="status-panel">
+          <dl class="meta-grid compact">
+            <div><dt>board</dt><dd>{{ cards.board }}</dd></div>
+            <div><dt>status</dt><dd><code>{{ cards.status }}</code></dd></div>
+          </dl>
+          <p class="muted">{{ cards.reason || '当前适配器状态由 API 返回。' }}</p>
+          <div class="roadmap-row">
+            <span class="chip">v0.2</span>
+            <p>将以 dev-ray gateway + pinned board DB 接入真实 T1–T7 卡片；届时在这里显示任务与人工闸门。</p>
+          </div>
+        </div>
+      </section>
+
+      <section v-if="view === 'board'" class="panel">
+        <header class="page-head">
+          <div>
+            <p class="eyebrow">HERMES BOARD PROJECTION</p>
+            <h1>Board 投影</h1>
+            <p class="page-sub">只读状态映射 · Needs you / Working / Idle / Resolved</p>
+          </div>
+          <span :class="['badge', badgeClass(projection.status)]">{{ adapterLabel(projection.status) }}</span>
+        </header>
+
+        <div v-if="projection.status === 'adapter_unavailable'" class="empty-state warning-empty">
+          <span class="empty-icon" aria-hidden="true">⚠</span>
+          <h2>Board 投影不可用</h2>
+          <p>{{ projection.reason || '无法读取 Hermes Kanban DB。' }}</p>
+          <small>真实任务仍以 Hermes 闸门为准；这里不回退默认 DB、不伪造卡片。</small>
+        </div>
+
+        <template v-else-if="projection.status === 'connected_empty' && projection.counts.total === 0">
+          <div class="status-strip"><span :class="['badge', badgeClass(projection.status)]">已连接 · 暂无任务</span><b>board: {{ projection.board }}</b></div>
+          <div class="empty-state">
+            <span class="empty-icon" aria-hidden="true">◌</span>
+            <h2>Kanban DB 已连接，当前 0 个任务</h2>
+            <p>{{ projection.reason || '真实 Hermes DB 可读，但 tasks=0；投影不生成任何虚拟卡片。' }}</p>
+            <small>当 T1–T7 在 Hermes 创建后，这里会自动按状态分组显示。</small>
+          </div>
+        </template>
+
+        <template v-else>
+          <div class="stats-grid">
+            <article class="stat-card"><span>总任务</span><strong>{{ projection.counts.total }}</strong><small>真实DB</small></article>
+            <article class="stat-card" :class="{ hot: projection.counts.needs_you > 0 }"><span>需要你</span><strong>{{ projection.counts.needs_you }}</strong><small>blocked/review</small></article>
+            <article class="stat-card"><span>进行中</span><strong>{{ projection.counts.working }}</strong><small>running/claimed</small></article>
+            <article class="stat-card"><span>待派发</span><strong>{{ projection.counts.idle }}</strong><small>triage/todo/ready</small></article>
+            <article class="stat-card"><span>已完成</span><strong>{{ projection.counts.resolved }}</strong><small>done/archived</small></article>
+          </div>
+
+          <div class="board-grid">
+            <section v-for="group in projectionGroups" :key="'board-' + group.key" class="board-group" :class="group.key">
+              <header class="group-head"><h2>{{ group.label }}</h2><span class="count-badge">{{ projection.counts[group.key] }}</span></header>
+              <p v-if="projection.groups[group.key].length === 0" class="group-empty">无任务</p>
+              <article v-for="task in projection.groups[group.key]" :key="'task-' + task.id" class="task-card">
+                <div class="task-head"><span class="status-dot" :class="group.key" aria-hidden="true"></span><h3>{{ task.title }}</h3></div>
+                <dl class="meta-grid compact">
+                  <div><dt>状态</dt><dd>{{ task.status }}</dd></div>
+                  <div><dt>assignee</dt><dd>{{ task.assignee || '未指派' }}</dd></div>
+                  <div v-if="task.block_kind"><dt>阻塞</dt><dd class="danger-text">{{ task.block_kind }} · failures {{ task.consecutive_failures }}</dd></div>
+                  <div><dt>branch</dt><dd class="path">{{ task.branch_name || '-' }}</dd></div>
+                </dl>
+                <p class="task-foot"><code>#{{ task.id }}</code><span v-if="task.parent_count">parents {{ task.parent_count }}</span><span v-if="task.child_count">children {{ task.child_count }}</span></p>
+              </article>
+            </section>
+          </div>
+        </template>
+      </section>
+    </main>
+  </div>
+
+  <nav class="tabbar" aria-label="移动端主导航">
+    <button v-for="item in navItems" :key="'tab-' + item.key" class="tab-link"
+      type="button" :class="{ active: view === item.key }"
+      :aria-current="view === item.key ? 'page' : null" @click="setView(item.key)">
+      <span class="nav-icon" v-html="item.icon"></span>
+      <span>{{ item.mobileLabel }}</span>
+    </button>
+  </nav>
+
+  <div class="toast-stack" aria-live="polite">
+    <transition-group name="toast">
+      <article v-for="t in toasts" :key="'toast-' + t.id" class="toast" :class="t.kind">{{ t.text }}</article>
+    </transition-group>
+  </div>
+
+  <footer class="foot"><span>API /api/health</span><span>OpenAPI /docs</span></footer>
+</div>
+
+<script src="/static/vendor/vue.global.prod.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

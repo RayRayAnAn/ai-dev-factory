@@ -1,0 +1,11 @@
+.venv/
+.data/
+node_modules/
+__pycache__/
+.pytest_cache/
+.coverage
+*.egg-info/
+
+frontend/dist/
+docs-site/.vitepress/cache/
+docs-site/.vitepress/dist/

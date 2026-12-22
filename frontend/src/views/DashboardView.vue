@@ -1,0 +1,144 @@
+<script setup lang="ts">
+import { computed, onMounted } from 'vue';
+import Icon from '../components/Icon.vue';
+import { useAppStore } from '../stores/app.ts';
+
+const store = useAppStore();
+
+onMounted(() => {
+  if (!store.projection) store.loadProjection(true);
+  if (!store.executionConfig) store.loadExecutionConfig();
+});
+
+const statCards = computed(() => [
+  { value: String(store.counts.projects), label: '项目 registry' },
+  { value: String(store.counts.docs), label: '文档台账 · 00–08阶段' },
+  { value: String(store.counts.features), label: 'Feature backlog · 待派发' },
+  { value: String(store.counts.inDevelopment), label: 'Feature · 开发中' },
+  { value: String(store.projection?.counts.total ?? 0), label: 'Hermes任务 · 真实投影' },
+]);
+
+const healthTone = computed(() => {
+  if (!store.health) return 'badge-neutral';
+  return store.health.status === 'ok' ? 'badge-ok' : 'badge-danger';
+});
+
+const healthLabel = computed(() => {
+  if (!store.health) return '未连接';
+  return store.health.status === 'ok' ? `正常 · DB ${store.health.db_healthy ? '健康' : '异常'}` : '服务降级';
+});
+
+const projectionLabel = computed(() => {
+  if (!store.projection) return '读取中';
+  const status = store.projection.status;
+  if (status === 'ok') return `在线 · ${store.projection.counts.total}张卡`;
+  if (status === 'connected_empty') return '已连接 · 当前0任务';
+  if (status === 'adapter_unavailable') return '适配器不可用';
+  if (status === 'schema_mismatch') return 'Schema不匹配';
+  return '投影异常';
+});
+
+const projectionTone = computed(() => {
+  if (!store.projection) return 'badge-neutral';
+  return store.projection.status === 'ok' ? 'badge-ok' : store.projection.status === 'connected_empty' ? 'badge-neutral' : 'badge-warn';
+});
+
+const executionLabel = computed(() => {
+  if (!store.executionConfig) return '读取中';
+  const enabled = store.executionConfig.openhands.enabled_for_execution;
+  return `默认 ${store.executionConfig.default_backend} · OpenHands ${enabled ? '启用' : '关闭'}`;
+});
+
+const executionTone = computed(() => {
+  if (!store.executionConfig) return 'badge-neutral';
+  return store.executionConfig.openhands.enabled_for_execution ? 'badge-working' : 'badge-neutral';
+});
+</script>
+
+<template>
+  <section class="page-head">
+    <div>
+      <p class="kicker">LOCAL CONTROL PLANE</p>
+      <h1>本地控制面总览</h1>
+      <p>项目、文档、Feature与Hermes Kanban 投影的统一入口。数据来自本机 API，未接入的适配器会明确标注。</p>
+    </div>
+  </section>
+
+  <section class="hero">
+    <article class="panel hero-copy">
+      <p class="eyebrow">AI-NATIVE FACTORY</p>
+      <h2>从需求到审查，一条真实可验收的开发控制面。</h2>
+      <p>Hermes Projects/Kanban仍是编排与人工闸门主事实源；OpenHands只作为可选执行层，默认关闭。页面不伪造任务、覆盖率或CI结论。</p>
+      <div class="hero-actions">
+        <RouterLink to="/projects" class="btn btn-primary">进入项目 registry</RouterLink>
+        <RouterLink to="/board" class="btn btn-ghost">查看 Board 投影</RouterLink>
+        <RouterLink to="/execution" class="btn btn-ghost">
+          <Icon name="execution" :size="17" />
+          执行适配器
+        </RouterLink>
+      </div>
+    </article>
+
+    <aside class="card hero-signals">
+      <div class="signal-list">
+        <div class="signal">
+          <strong>API / SQLite</strong>
+          <span class="pill-badge status-dot" :class="healthTone">{{ healthLabel }}</span>
+        </div>
+        <div class="signal">
+          <strong>Hermes Kanban</strong>
+          <span class="pill-badge status-dot" :class="projectionTone">{{ projectionLabel }}</span>
+        </div>
+        <div class="signal">
+          <strong>Board</strong>
+          <span>{{ store.projection?.board ?? 'default' }} · 只读</span>
+        </div>
+        <div class="signal">
+          <strong>ExecutionAdapter</strong>
+          <span class="pill-badge status-dot" :class="executionTone">{{ executionLabel }}</span>
+        </div>
+      </div>
+    </aside>
+
+    <section class="stats-grid" aria-label="控制面统计">
+      <article v-for="card in statCards" :key="card.label" class="card stat-card">
+        <strong>{{ card.value }}</strong>
+        <span>{{ card.label }}</span>
+      </article>
+    </section>
+
+    <div class="dashboard-columns">
+      <article class="card">
+        <header class="card-head">
+          <h3>Hermes Kanban 适配器</h3>
+          <span class="pill-badge status-dot" :class="projectionTone">{{ projectionLabel }}</span>
+        </header>
+        <dl class="meta-grid compact">
+          <div><dt>board</dt><dd>{{ store.projection?.board ?? 'default' }}</dd></div>
+          <div><dt>status</dt><dd>{{ store.projection?.status ?? '读取中' }}</dd></div>
+          <div><dt>任务总数</dt><dd>{{ store.projection?.counts.total ?? 0 }}</dd></div>
+          <div><dt>需要你</dt><dd>{{ store.projection?.counts.needs_you ?? 0 }} · blocked/H闸门</dd></div>
+        </dl>
+        <p class="muted">
+          {{ store.projection?.status === 'connected_empty'
+            ? '已连接真实 Hermes DB，但当前 board 没有任务；不伪造卡片。'
+            : '投影只读 Hermes tasks，不复制 Projects 表，也不允许 UI 改写闸门。' }}
+        </p>
+      </article>
+
+      <article class="card">
+        <header class="card-head">
+          <h3>执行适配器</h3>
+          <small>ExecutionAdapter</small>
+        </header>
+        <dl class="meta-grid compact">
+          <div><dt>默认 backend</dt><dd>{{ store.executionConfig?.default_backend ?? 'hermes' }}</dd></div>
+          <div><dt>允许 backend</dt><dd>{{ store.executionConfig?.allowed_backends.join(' · ') ?? 'hermes' }}</dd></div>
+          <div><dt>OpenHands opt-in</dt><dd>{{ store.executionConfig?.openhands.enabled_for_execution ? '开启' : '关闭（默认）' }}</dd></div>
+          <div><dt>会话密钥</dt><dd>{{ store.executionConfig?.openhands.session_key_configured ? '已配置（不回显）' : '未配置 → 不可创建外部会话' }}</dd></div>
+        </dl>
+        <p class="muted">Hermes只链接真实 Kanban card；OpenHands仅 REST 可选适配，不改其后端源码。</p>
+      </article>
+    </div>
+  </section>
+</template>

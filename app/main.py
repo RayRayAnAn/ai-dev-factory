@@ -1,0 +1,62 @@
+from __future__ import annotations
+
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from app.db import init_db
+from app.routers.cards import router as cards_router
+from app.routers.docs import router as docs_router
+from app.routers.execution import router as execution_router
+from app.routers.features import router as features_router
+from app.routers.health import router as health_router
+from app.routers.projects import router as projects_router
+from app.routers.workspace import router as workspace_router
+
+WEB_DIR = Path(__file__).resolve().parents[1] / "web"
+UI_DIST_DIR = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+DOCS_DIST_DIR = Path(__file__).resolve().parents[1] / "docs-site" / ".vitepress" / "dist"
+ALLOWED_ORIGINS = ["http://127.0.0.1:8010", "http://localhost:8010"]
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    yield
+
+
+app = FastAPI(
+    title="AI Dev Factory v0.1",
+    version="0.1.0",
+    description="Local AI-native multi-agent development control plane bootstrap.",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Content-Type"],
+)
+
+for router in [health_router, projects_router, features_router, docs_router,
+               cards_router, execution_router, workspace_router]:
+    app.include_router(router)
+
+if WEB_DIR.exists():
+    app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
+if UI_DIST_DIR.exists():
+    app.mount("/ui", StaticFiles(directory=str(UI_DIST_DIR)), name="ui")
+if DOCS_DIST_DIR.exists():
+    app.mount("/docs-site", StaticFiles(directory=str(DOCS_DIST_DIR), html=True), name="docs-site")
+
+
+@app.get("/", include_in_schema=False)
+def index():
+    target = UI_DIST_DIR / "index.html" if UI_DIST_DIR.exists() else WEB_DIR / "index.html"
+    return FileResponse(str(target))

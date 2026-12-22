@@ -1,0 +1,133 @@
+export interface Health {
+  status: 'ok' | 'degraded';
+  version: string;
+  port: number;
+  db_path: string;
+  db_healthy: boolean;
+}
+
+export interface Project {
+  id: number;
+  name: string;
+  slug: string;
+  workspace_root: string;
+  repo_owner?: string | null;
+  repo_name?: string | null;
+  default_branch: string;
+  board_slug?: string | null;
+  created_at: string;
+}
+
+export interface Feature {
+  id: number;
+  project_id: number;
+  title: string;
+  module?: string | null;
+  priority: string;
+  status: '待审查' | '待派发' | '开发中';
+  created_at: string;
+  updated_at: string;
+}
+
+export type DocStage = '00' | '01' | '02' | '03' | '04' | '05' | '06' | '07' | '08';
+export type DocStatus = 'draft' | 'review' | 'published';
+
+export interface Document {
+  id: number;
+  project_id: number;
+  stage: DocStage;
+  title: string;
+  path?: string | null;
+  version: number;
+  status: DocStatus;
+  owner?: string | null;
+  content_md: string;
+  created_at: string;
+}
+
+export interface ProjectionTask {
+  id: string;
+  title: string;
+  assignee?: string | null;
+  status: string;
+  priority?: number | null;
+  project_id?: string | null;
+  branch_name?: string | null;
+  workspace_kind?: string | null;
+  block_kind?: string | null;
+  consecutive_failures: number;
+  claimed: boolean;
+  parent_count: number;
+  child_count: number;
+}
+
+export interface Projection {
+  status: 'ok' | 'connected_empty' | 'adapter_unavailable' | 'schema_mismatch' | 'projection_error';
+  board: string;
+  groups: Record<'needs_you' | 'working' | 'idle' | 'resolved', ProjectionTask[]>;
+  group_labels?: Record<string, string>;
+  counts: Record<string, number>;
+  status_counts: Record<string, number>;
+  truncated?: boolean;
+  reason?: string;
+  generated_at: string;
+}
+
+export interface ExecutionConfig {
+  default_backend: 'hermes' | 'openhands';
+  allowed_backends: string[];
+  openhands: {
+    enabled_for_execution: boolean;
+    url: string;
+    version_pin: string;
+    session_key_configured: boolean;
+  };
+}
+
+export interface ExecutionSession {
+  id: number;
+  project_id: number;
+  task_id?: string | null;
+  backend_type: string;
+  external_session_id?: string | null;
+  agent_profile_code?: string | null;
+  workspace_path?: string | null;
+  status: string;
+  started_at?: string | null;
+  closed_at?: string | null;
+  created_at: string;
+}
+
+export interface ExecutionEvent {
+  id: number;
+  session_id: number;
+  seq: number;
+  event_type: string;
+  payload: Record<string, unknown>;
+  artifact_ref?: string | null;
+  created_at: string;
+}
+
+export interface WorkspaceEntry {
+  name: string;
+  path: string;
+  type: 'dir' | 'file';
+  size: number;
+  modified_at: number;
+}
+
+export interface WorkspaceListing {
+  status: string;
+  root?: string;
+  path?: string;
+  parent?: string;
+  items: WorkspaceEntry[];
+}
+
+export interface GitResult {
+  status: 'available' | 'git_unavailable' | 'timeout' | 'git_error';
+  action?: string;
+  output?: string;
+  message?: string;
+  error_class?: string | null;
+}

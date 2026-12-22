@@ -3,13 +3,16 @@ export PATH := $(NODE_BIN_DIR):$(PATH)
 TASK_WORKTREE ?= ./sandbox-worktree
 export TASK_WORKTREE := $(TASK_WORKTREE)
 
-.PHONY: dev test build-web build-docs e2e-ui e2e-docs e2e-execution verify-all compose-api sandbox-smoke clean
+.PHONY: dev test migrate build-web build-docs e2e-ui e2e-docs e2e-execution verify-all compose-api sandbox-smoke clean
 
 dev:
 	APP_HOST=0.0.0.0 APP_PORT=8089 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8089 --reload
 
 test:
 	PYTHONPATH=. .venv/bin/pytest -q
+
+migrate:
+	.venv/bin/alembic upgrade head
 
 build-web:
 	cd frontend && npm run build

@@ -36,3 +36,4 @@ make e2e-docs    # Playwright WebKit docs site 375/768
 - Compose plugin: Docker CLI needs `~/.docker/cli-plugins/docker-compose`; brew caveat `cliPluginsExtraDirs` did not work on Docker 29.5.
 - Dockerfile `RUN pip install "pytest>=8,<9"`: version spec must be quoted; unquoted sh treats `>` as redirect.
 - Verified sandbox: network none blocks egress; container sees only task worktree, no host home/secrets/Docker socket.
+- Alembic v0.10 baseline: revision `aa58084e4176` from SQLModel.metadata (10 app tables); fresh SQLite upgrade/downgrade verified; live DB stamped head at 11 tables/revision. `APP_DB_PATH/APP_DATABASE_URL` override env.py; SQLite batch mode. Do not claim PostgreSQL migration green until real DB evidence.

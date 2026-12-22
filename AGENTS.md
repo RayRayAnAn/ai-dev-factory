@@ -22,7 +22,7 @@ make e2e-docs    # Playwright WebKit docs site 375/768
 - Never fabricate Hermes Kanban tasks, CI green status, OpenHands sessions, coverage numbers or Docker isolation.
 - Hermes `tasks/task_comments` are gate truth; projection is read-only. H1/H2/T7 remain owner comment+unblock.
 - Secrets: PAT/API key/session key/HMAC only in profile `.env` mode600/Vault; workspace API must 403 `.env`, `*.pem/.key`, `.hermes/secrets/.ssh`.
-- Bind 127.0.0.1; CORS whitelist local origins only.
+- Bind 0.0.0.0 for staging RFC1918 LAN; Chat POST/Terminal WS allow private LAN Host but public tunnel Host returns 403/close.
 - Chat POST and Terminal WS enforce `is_local_host`: public tunnel Host returns 403/close, no anonymous model compute or shell.
 - Mobile baseline: 375/390 bottom tabs, 768+ sidebar; no horizontal overflow and controls ≥44px.
 - Docker/Colima sandbox: task worktree bind source must be VM-visible under host-mounted `$HOME`; host `/tmp` is guest tmp.

@@ -6,7 +6,7 @@ export TASK_WORKTREE := $(TASK_WORKTREE)
 .PHONY: dev test build-web build-docs e2e-ui e2e-docs e2e-execution verify-all compose-api sandbox-smoke clean
 
 dev:
-	APP_PORT=8089 .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8089 --reload
+	APP_HOST=0.0.0.0 APP_PORT=8089 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8089 --reload
 
 test:
 	PYTHONPATH=. .venv/bin/pytest -q

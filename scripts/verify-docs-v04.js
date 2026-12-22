@@ -1,7 +1,7 @@
 const fs = require('fs');
 const { webkit } = require('/Users/rayray/staging_ai_dev/openhands/node_modules/playwright');
 
-const BASE = 'http://127.0.0.1:8089';
+const BASE = process.env.BASE_URL || 'http://127.0.0.1:8089';
 const VIEWS = [
   { route: '/docs-site/', name: 'home' },
   { route: '/docs-site/lifecycle/00-initiation.html', name: 'initiation' },

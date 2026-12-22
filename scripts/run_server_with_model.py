@@ -32,9 +32,10 @@ def main() -> None:
     env.setdefault("MODEL_BASE_URL", "http://127.0.0.1:8000/v1")
     env.setdefault("CHAT_MODEL", "deepseek-v41-oq2e")
     env.setdefault("TERMINAL_ENABLED", "true")
+    env.setdefault("APP_HOST", "0.0.0.0")
     env["APP_PORT"] = os.environ.get("APP_PORT", "8089")
     print(
-        f"starting uvicorn port={env['APP_PORT']} key_injected={bool(key)} terminal_enabled={env['TERMINAL_ENABLED']}",
+        f"starting uvicorn host={env['APP_HOST']} port={env['APP_PORT']} key_injected={bool(key)} terminal_enabled={env['TERMINAL_ENABLED']}",
         file=sys.stderr,
     )
     os.execve(
@@ -43,7 +44,7 @@ def main() -> None:
             "uvicorn",
             "app.main:app",
             "--host",
-            "127.0.0.1",
+            env["APP_HOST"],
             "--port",
             env["APP_PORT"],
         ],

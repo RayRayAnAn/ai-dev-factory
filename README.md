@@ -8,7 +8,7 @@ Hermes Projects+Kanban remains the orchestration/human-gate source of truth; Ope
 ```bash
 cd /Users/rayray/staging_ai_dev/ai-dev-factory-v0.1
 source .venv/bin/activate
-make dev     # http://127.0.0.1:8089/
+make dev     # LAN: http://192.168.31.242:8089/ (0.0.0.0); loopback also works
 ```
 
 Production UI is served from `frontend/dist` at `/`, with assets under `/ui/assets`.
@@ -43,9 +43,9 @@ make verify-all
 ## Scope boundaries
 
 - SQLite MVP is wired. PostgreSQL/Alembic production path and Compose postgres profile are skeleton, not migrated.
-- No RBAC/auth yet; bind 127.0.0.1 only. Pinggy/Serveo anonymous demo URLs are temporary (60/10 min) and contain source IP; add access control before production.
+- No RBAC/auth yet; staging binds 0.0.0.0 for RFC1918 LAN access, public tunnel Host remains blocked.
 - GitHub repo/remote/rulesets are not created or pushed from staging; CI workflow and ruleset JSON are repo-ready skeletons.
-- Chat SSE is locally verified against V4.1-oQ2e (reasoning+content, thinking_budget). Public Host returns 403 so anonymous tunnels cannot consume model compute.
+- Chat SSE is locally verified against V4.1-oQ2e (reasoning+content, thinking_budget). RFC1918 LAN Host allowed; public Host returns 403 so anonymous tunnels cannot consume model compute.
 - Terminal WS is read-only (`pwd/ls/git_status/git_log/git_diff`), staging enabled; auth_mode=none and public Host blocked until JWT/RBAC.
 - Docker/Colima verified locally: Colima VM Ubuntu 24.04 / Docker engine 29.5.2, registry mirror daocloud; worker-runner image built (231MB).
 - Compose sandbox smoke passed: pytest 1/1; container sees only task worktree, host home=false, Hermes secret=false, Docker socket=false, network=blocked(OSError), no secret env vars.
@@ -54,6 +54,6 @@ make verify-all
 
 ## Next
 
-- Persistent authenticated public tunnel (Pinggy/Serveo ephemeral; Cloudflare Quick Tunnel CN error1015) and JWT/RBAC.
+- Public tunnel deferred; LAN-first staging until stable authenticated access exists.
 - Chat SSE / Terminal WS JWT allowlist + audit.
 - GitHub remote onboarding, native PR checks/rulesets application, hosted Actions green evidence.

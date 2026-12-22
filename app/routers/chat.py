@@ -9,6 +9,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+import ipaddress
+
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 
 
@@ -71,7 +73,13 @@ def is_local_host(host_header: str) -> bool:
         bare = host[: end + 1] if end >= 0 else host
     else:
         bare = host.split(":", 1)[0]
-    return bare in {"127.0.0.1", "localhost", "[::1]", "::1"}
+    if bare in {"127.0.0.1", "localhost", "[::1]", "::1"}:
+        return True
+    try:
+        addr = ipaddress.ip_address(bare)
+    except ValueError:
+        return False
+    return isinstance(addr, ipaddress.IPv4Address) and addr.is_private
 
 
 @router.get("/config")

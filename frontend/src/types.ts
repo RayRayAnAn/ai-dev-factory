@@ -191,3 +191,41 @@ export interface AgentTemplatesResponse {
   spawn_supported: boolean;
   templates: AgentTemplateItem[];
 }
+
+
+export interface HumanGate {
+  code: 'H1' | 'H2';
+  label: string;
+  state: 'pending' | 'approved_by_human';
+}
+
+export interface DispatchState {
+  state: 'not_dispatched';
+  reason: string;
+}
+
+export interface FeatureTaskDraftItem {
+  id: number;
+  feature_id: number;
+  plan_key: string;
+  plan_version: number;
+  role_code: 'dev-ray' | 'product-manager' | 'dev-master' | 'test-master' | 'code-reviewer' | 'ci-runner';
+  title: string;
+  acceptance_criteria: string[];
+  dependencies: string[];
+  gate_state: string;
+  dispatch_status: 'not_dispatched';
+  approved_by_human: boolean;
+  reviewer_name?: string | null;
+}
+
+export interface FeaturePlanResponse {
+  status: 'plan_created' | 'plan_latest' | 'no_plan';
+  feature_id: number;
+  plan_key?: string;
+  plan_version?: number;
+  task_count: number;
+  human_gates: HumanGate[];
+  dispatch: DispatchState;
+  items: FeatureTaskDraftItem[];
+}

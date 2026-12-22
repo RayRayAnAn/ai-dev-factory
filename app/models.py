@@ -116,6 +116,22 @@ class AgentProfile(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
 
+class FeatureTaskDraft(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    feature_id: int = Field(index=True)
+    plan_key: str = Field(index=True)  # feature-{id}-vN, multiple task rows share it
+    plan_version: int = 1
+    role_code: str
+    title: str
+    acceptance_criteria_json: str = "[]"
+    dependencies_json: str = "[]"
+    gate_state: str = "h1_pending_h2_pending"  # H1/H2 are human gates, never auto-approved
+    dispatch_status: str = "not_dispatched"  # no Hermes Kanban write adapter/task_id yet
+    approved_by_human: bool = False  # only records explicit H1 reviewer; H2 remains pending
+    reviewer_name: Optional[str] = None
+    created_at: datetime = Field(default_factory=utcnow)
+
+
 class ExecutionSessionCreate(SQLModel):
     project_id: int
     task_id: Optional[str] = None
@@ -183,6 +199,11 @@ class FeatureCreate(SQLModel):
 
 class FeatureStatusUpdate(SQLModel):
     status: str
+
+
+class FeaturePlanRequest(SQLModel):
+    approved_by_human: bool = False  # explicit H1 confirmation only; H2 stays pending
+    reviewer_name: Optional[str] = None
 
 
 class DocumentCreate(SQLModel):

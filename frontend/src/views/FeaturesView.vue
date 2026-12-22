@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { ApiError, fetchJson } from '../api.ts';
-import type { Feature, Project } from '../types.ts';
+import type { Feature, FeaturePlanResponse, Project } from '../types.ts';
 import { useAppStore } from '../stores/app.ts';
 
 const store = useAppStore();
@@ -9,7 +9,9 @@ const selectedProjectId = ref<number | null>(null);
 const formOpen = ref(false);
 const submitting = ref(false);
 const updatingId = ref<number | null>(null);
+const planLoadingId = ref<number | null>(null);
 const localError = ref('');
+const planResults = reactive<Record<number, FeaturePlanResponse>>({});
 const form = reactive({
   project_id: null as number | null,
   title: '',
@@ -81,6 +83,30 @@ async function updateStatus(feature: Feature, event: Event) {
   }
 }
 
+async function generatePlan(feature: Feature) {
+  if (planLoadingId.value !== null) return;
+  planLoadingId.value = feature.id;
+  try {
+    const plan = await fetchJson<FeaturePlanResponse>(`/api/features/${feature.id}/plan`, {
+      method: 'POST',
+      body: JSON.stringify({ approved_by_human: false }),
+    });
+    planResults[feature.id] = plan;
+    store.notify(`计划 ${plan.plan_key} · 6角色任务；H1/H2待人工确认，未写Kanban`, 'success');
+  } catch (err) {
+    const message = err instanceof ApiError ? err.message : String(err);
+    store.notify(`任务计划生成失败：${message}`, 'error');
+  } finally {
+    planLoadingId.value = null;
+  }
+}
+
+function gateSummary(feature: Feature): string {
+  const plan = planResults[feature.id];
+  if (!plan) return '';
+  return plan.human_gates.map((gate) => `${gate.code} ${gate.state === 'pending' ? '待人工确认' : '已记录人工确认'}`).join(' · ');
+}
+
 function projectName(feature: Feature): string {
   return store.projects.find((project) => project.id === feature.project_id)?.name ?? `项目#${feature.project_id}`;
 }
@@ -95,7 +121,7 @@ function tone(feature: Feature) {
     <div>
       <p class="kicker">FEATURE BACKLOG</p>
       <h1>Feature backlog</h1>
-      <p>待审查 → 待派发 → 开发中；状态更新真实落 SQLite。Feature→Kanban Task转化尚未接线时保持空态。</p>
+      <p>待审查 → 待派发 → 开发中；状态真实落 SQLite。生成六角色任务计划会显式标 H1/H2 人工闸门；dispatch=not_dispatched，不写 Hermes Kanban。</p>
     </div>
   </section>
 
@@ -140,7 +166,7 @@ function tone(feature: Feature) {
 
   <section v-if="!filteredFeatures.length" class="empty-state">
     <strong>当前项目没有 Feature</strong>
-    <p>先登记 backlog；在 Hermes board 接线后才把 Feature转成真实 T2/T3任务卡，不在此伪造 Kanban task。</p>
+    <p>先登记 backlog；可生成六角色计划草案，但 H1/H2 人工确认与 Hermes 接线前不派发、不伪造 task_id。</p>
     <button class="btn btn-primary" type="button" @click="formOpen = true">＋ 新建 Feature</button>
   </section>
 
@@ -168,7 +194,29 @@ function tone(feature: Feature) {
           <option value="待派发">待派发</option>
           <option value="开发中">开发中</option>
         </select>
+        <button
+          class="btn btn-ghost plan-btn"
+          type="button"
+          :disabled="planLoadingId === feature.id"
+          @click="generatePlan(feature)"
+        >
+          {{ planLoadingId === feature.id ? '生成计划中…' : '生成六角色任务计划（不派发）' }}
+        </button>
       </footer>
+
+      <div v-if="planResults[feature.id]" class="plan-preview">
+        <header class="plan-head">
+          <strong>{{ planResults[feature.id].plan_key }}</strong>
+          <span class="pill-badge badge-warn">{{ planResults[feature.id].task_count }} 任务</span>
+        </header>
+        <ul class="plan-roles" aria-label="六角色计划">
+          <li v-for="item in planResults[feature.id].items" :key="`${planResults[feature.id].plan_key}-${item.role_code}`">
+            {{ item.role_code }}
+          </li>
+        </ul>
+        <p class="plan-gates">{{ gateSummary(feature) }}</p>
+        <small>计划 ≠ 派发：{{ planResults[feature.id].dispatch.state }}；不写 Hermes task_id/Kanban。</small>
+      </div>
     </article>
   </div>
 </template>

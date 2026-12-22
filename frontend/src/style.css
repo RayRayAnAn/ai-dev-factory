@@ -1227,3 +1227,59 @@ textarea::placeholder {
   55%, 60% { background-position: -10% 42%; }
   100% { background-position: 0 50%; }
 }
+
+
+.plan-btn {
+  margin-top: .45rem;
+  width: 100%;
+}
+
+.card-foot .plan-btn {
+  max-width: none;
+}
+
+.plan-preview {
+  margin-top: clamp(.55rem, 1.4vw, .8rem);
+  padding-top: clamp(.45rem, 1.2vw, .62rem);
+  border-top: 1px dashed color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+.plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+
+.plan-head strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.plan-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem .55rem;
+  margin: .52rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-roles li {
+  border-radius: var(--r-pill);
+  padding: .18rem .55rem;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-size: .78rem;
+}
+
+.plan-gates {
+  margin: .5rem 0 .25rem;
+  font-size: .82rem;
+}
+
+.plan-preview small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: .78rem;
+}

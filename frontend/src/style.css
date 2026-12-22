@@ -595,6 +595,10 @@ a {
   }
 }
 
+.integration-card {
+  margin-top: clamp(.72rem, 2vw, 1.12rem);
+}
+
 /* Status badges */
 .pill-badge,
 .status-dot {

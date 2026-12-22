@@ -131,3 +131,26 @@ export interface GitResult {
   message?: string;
   error_class?: string | null;
 }
+
+export interface GithubConfig {
+  secret_configured: boolean;
+  accepting_webhooks: boolean;
+  deliveries_total: number;
+}
+
+export interface CronJobPlanItem {
+  name: string;
+  schedule: string;
+  command: string;
+  enabled: boolean;
+}
+
+export interface CronPlan {
+  status: 'ok' | 'cron_plan_unavailable' | 'cron_plan_invalid';
+  reason?: string;
+  source?: string;
+  project_id: number;
+  runner_enabled: boolean;
+  count: number;
+  jobs: CronJobPlanItem[];
+}

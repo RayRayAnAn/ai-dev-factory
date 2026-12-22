@@ -24,6 +24,8 @@ make e2e-docs    # Playwright WebKit docs site 375/768
 - Secrets: PAT/API key/session key/HMAC only in profile `.env` mode600/Vault; workspace API must 403 `.env`, `*.pem/.key`, `.hermes/secrets/.ssh`.
 - Bind 0.0.0.0 for staging RFC1918 LAN; Chat POST/Terminal WS allow private LAN Host but public tunnel Host returns 403/close.
 - Chat POST and Terminal WS enforce `is_local_host`: public tunnel Host returns 403/close, no anonymous model compute or shell.
+- GitHub webhook: secret absent →503 honest; invalid HMAC→403; dedup X-GitHub-Delivery unique table, store only safe metadata (repo/action/ref/pr).
+- Cron plan: `.cronjobs.yaml` safe YAML, max64KB; runner_enabled=false — parse only, never claim local scheduling.
 - Mobile baseline: 375/390 bottom tabs, 768+ sidebar; no horizontal overflow and controls ≥44px.
 - Docker/Colima sandbox: task worktree bind source must be VM-visible under host-mounted `$HOME`; host `/tmp` is guest tmp.
 - Compose plugin: Docker CLI needs `~/.docker/cli-plugins/docker-compose`; brew caveat `cliPluginsExtraDirs` did not work on Docker 29.5.

@@ -1,14 +1,35 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import Icon from '../components/Icon.vue';
+import { fetchJson } from '../api.ts';
 import { useAppStore } from '../stores/app.ts';
+import type { CronPlan, GithubConfig } from '../types.ts';
 
 const store = useAppStore();
+
+const githubConfig = ref<GithubConfig | null>(null);
+const cronPlan = ref<CronPlan | null>(null);
 
 onMounted(() => {
   if (!store.projection) store.loadProjection(true);
   if (!store.executionConfig) store.loadExecutionConfig();
+  void loadIntegrations();
 });
+
+async function loadIntegrations(): Promise<void> {
+  try {
+    githubConfig.value = await fetchJson<GithubConfig>('/api/github/config');
+  } catch {
+    githubConfig.value = null;
+  }
+  if (!store.projects.length) await store.loadProjects(true);
+  const projectId = store.projects[0]?.id ?? 1;
+  try {
+    cronPlan.value = await fetchJson<CronPlan>(`/api/cron/plan?project_id=${projectId}`);
+  } catch {
+    cronPlan.value = null;
+  }
+}
 
 const statCards = computed(() => [
   { value: String(store.counts.projects), label: '项目 registry' },
@@ -52,6 +73,31 @@ const executionLabel = computed(() => {
 const executionTone = computed(() => {
   if (!store.executionConfig) return 'badge-neutral';
   return store.executionConfig.openhands.enabled_for_execution ? 'badge-working' : 'badge-neutral';
+});
+
+const githubLabel = computed(() => {
+  if (!githubConfig.value) return '读取中';
+  return githubConfig.value.secret_configured
+    ? `HMAC已配置 · ${githubConfig.value.deliveries_total}事件`
+    : '未配置 → 503诚实拒绝';
+});
+
+const githubTone = computed(() => {
+  if (!githubConfig.value) return 'badge-neutral';
+  return githubConfig.value.secret_configured ? 'badge-ok' : 'badge-warn';
+});
+
+const cronLabel = computed(() => {
+  if (!cronPlan.value) return '读取中';
+  const status = cronPlan.value.status;
+  if (status === 'ok') return `${cronPlan.value.count}条git-backed计划`;
+  if (status === 'cron_plan_unavailable') return '.cronjobs.yaml不存在';
+  return '计划格式无效';
+});
+
+const cronTone = computed(() => {
+  if (!cronPlan.value) return 'badge-neutral';
+  return cronPlan.value.status === 'ok' ? 'badge-ok' : 'badge-warn';
 });
 </script>
 
@@ -140,5 +186,21 @@ const executionTone = computed(() => {
         <p class="muted">Hermes只链接真实 Kanban card；OpenHands仅 REST 可选适配，不改其后端源码。</p>
       </article>
     </div>
+
+    <article class="card integration-card">
+      <header class="card-head">
+        <h3>GitHub &amp; Cron 集成骨架</h3>
+        <small>Webhook HMAC · git-backed plan</small>
+      </header>
+      <dl class="meta-grid compact">
+        <div><dt>GitHub HMAC</dt><dd>{{ githubConfig?.secret_configured ? '已配置（不回显）' : '未配置 → 503拒绝' }}</dd></div>
+        <div><dt>Webhook接收</dt><dd>{{ githubConfig?.accepting_webhooks ? '开启' : '关闭' }}</dd></div>
+        <div><dt>Delivery台账</dt><dd>{{ githubConfig?.deliveries_total ?? 0 }} · X-GitHub-Delivery dedup</dd></div>
+        <div><dt>Cron plan</dt><dd>{{ cronLabel }}</dd></div>
+        <div><dt>计划条数</dt><dd>{{ cronPlan?.count ?? 0 }}</dd></div>
+        <div><dt>Runner</dt><dd>{{ cronPlan?.runner_enabled ? '启用' : '未启用（只解析）' }}</dd></div>
+      </dl>
+      <p class="muted">HMAC校验通过前不读payload；只存安全元数据。Cron仅解析 .cronjobs.yaml，不在本机调度执行。</p>
+    </article>
   </section>
 </template>

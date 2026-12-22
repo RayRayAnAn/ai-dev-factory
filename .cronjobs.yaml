@@ -1,0 +1,10 @@
+version: 1
+jobs:
+  - name: daily-verify
+    schedule: "0 9 * * *"
+    command: make verify-all
+    enabled: true
+  - name: weekly-docs-review
+    schedule: "0 18 * * 5"
+    command: make build-docs
+    enabled: true

@@ -10,9 +10,11 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.db import init_db
+from app.routers.cron import router as cron_router
 from app.routers.cards import router as cards_router
 from app.routers.chat import router as chat_router
 from app.routers.docs import router as docs_router
+from app.routers.github import router as github_router
 from app.routers.execution import router as execution_router
 from app.routers.features import router as features_router
 from app.routers.health import router as health_router
@@ -33,8 +35,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="AI Dev Factory v0.4",
-    version="0.4.0-dev",
+    title="AI Dev Factory v0.5",
+    version="0.5.0-dev",
     description="Local AI-native multi-agent development control plane bootstrap.",
     lifespan=lifespan,
 )
@@ -47,7 +49,8 @@ app.add_middleware(
 )
 
 for router in [health_router, projects_router, features_router, docs_router,
-               cards_router, execution_router, workspace_router, chat_router, terminal_router]:
+               cards_router, execution_router, workspace_router, chat_router, terminal_router,
+               github_router, cron_router]:
     app.include_router(router)
 
 if WEB_DIR.exists():

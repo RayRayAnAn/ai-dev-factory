@@ -77,6 +77,17 @@ class ExecutionEvent(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
 
+class GitHubDelivery(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    delivery_id: str = Field(index=True, unique=True)
+    event_type: str
+    repository_full_name: Optional[str] = None
+    action: Optional[str] = None
+    ref: Optional[str] = None
+    pr_number: Optional[int] = None
+    received_at: datetime = Field(default_factory=utcnow)
+
+
 class ExecutionSessionCreate(SQLModel):
     project_id: int
     task_id: Optional[str] = None

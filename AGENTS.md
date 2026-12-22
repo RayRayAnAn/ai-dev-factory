@@ -2,7 +2,7 @@
 
 ## Stack
 - Backend: Python 3.11 (`uv` venv), FastAPI + SQLModel, SQLite MVP; PostgreSQL production path verified v0.11 via Compose `postgres` profile + psycopg; app runtime selects backend from `APP_DATABASE_URL`.
-- Alembic v0.11 baseline: revision `aa58084e4176` from SQLModel.metadata (10 app tables); fresh SQLite upgrade/downgrade verified; PostgreSQL live Compose verification: 11 public tables after head, `alembic_version` only after downgrade base; live DB stamped head. Do not claim hosted/production deploy green until real evidence.
+- Alembic v0.14: baseline `aa58084e4176` + incremental `f221cccfe7c3` (auditlog); SQLite/PostgreSQL upgrade head verified 12 public tables incl alembic_version; downgrade base leaves alembic_version only. Do not claim hosted/production deploy green until real evidence.
 - Tests always use the SQLite fixture DB (`APP_DATABASE_URL` cleared in conftest); PostgreSQL integration test creates/drops its own throwaway DB (`make test-pg`).
 - Frontend: Vue 3 + TypeScript + Vite 7 + TailwindCSS 3, Vue Router hash history, Pinia. Base `/ui/`.
 - Docs: VitePress 1.6, base `/docs-site/`, lifecycle stages `00–08`.
@@ -27,6 +27,8 @@ make e2e-docs    # Playwright WebKit docs site 375/768
 - Secrets: PAT/API key/session key/HMAC only in profile `.env` mode600/Vault; workspace API must 403 `.env`, `*.pem/.key`, `.hermes/secrets/.ssh`.
 - Bind 0.0.0.0 for staging RFC1918 LAN; Chat POST/Terminal WS allow private LAN Host but public tunnel Host returns 403/close.
 - Chat POST and Terminal WS enforce `is_local_host`: public tunnel Host returns 403/close, no anonymous model compute or shell.
+- Auth v0.14: `APP_AUTH_MODE=none|token`; secret only env mode600 (never echo/commit); Chat SSE/Terminal WS require `Authorization: Bearer`; denials + terminal commands written to auditlog via `/api/audit`. Project-level RBAC not implemented.
+- Audit v0.14: `GET /api/audit?action=&limit=`; record plan gates H1/H2 (actor reviewer), document publish transitions, terminal commands, auth denials; detail_json never contains secrets.
 - GitHub webhook: secret absent →503 honest; invalid HMAC→403; dedup X-GitHub-Delivery unique table, store only safe metadata (repo/action/ref/pr).
 - GitHub repo readiness: parse ci.yml jobs + ruleset required_status_checks; mismatch → `repo_skeleton_invalid`; only remote names returned (never URLs/credentials); `actions_green=false` until real hosted Actions evidence.
 - Cron plan: `.cronjobs.yaml` safe YAML, max64KB; runner_enabled=false — parse only, never claim local scheduling.

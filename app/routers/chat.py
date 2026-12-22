@@ -11,6 +11,9 @@ from pydantic import BaseModel, Field
 
 import ipaddress
 
+from app.audit import record_audit
+from app.auth import check_authorization
+
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 
 
@@ -96,6 +99,16 @@ def chat_config():
 
 @router.post("")
 def chat_stream(payload: ChatRequest, request: Request):
+    allowed, auth_code = check_authorization(request.headers.get("authorization", ""))
+    if not allowed:
+        record_audit("auth_denied", target_type="chat", detail={"code": auth_code})
+        return JSONResponse(
+            status_code=503 if auth_code == "auth_token_not_configured" else 401,
+            content={
+                "detail": f"Chat SSE 认证失败：{auth_code}；拒绝匿名消耗本机模型算力。",
+                "code": auth_code,
+            },
+        )
     settings = _model_settings()
     if not settings["api_key"]:
         return JSONResponse(

@@ -8,6 +8,8 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
 from sqlmodel import Session
 
+from app.audit import record_audit
+from app.auth import auth_mode, auth_status, check_authorization
 from app.db import get_session
 from app.models import Project
 from app.routers.chat import is_local_host
@@ -78,11 +80,13 @@ def execute_read_only(root: Path, command: str, path: str = "") -> dict:
 @router.get("/terminal/config")
 def terminal_config():
     enabled = _terminal_enabled()
+    status_body = auth_status()
     return {
         "status": "ok",
         "enabled": enabled,
         "allowlist": ALLOWED_COMMANDS,
-        "auth_mode": "none",
+        "auth_mode": auth_mode(),
+        "token_configured": status_body["token_configured"],
         "reason_if_disabled": None if enabled else "JWT/RBAC 未接入；公网阶段默认关闭，只保留安全骨架",
     }
 
@@ -94,6 +98,17 @@ async def terminal_socket(
     db_session: Session = Depends(get_session),
 ):
     await websocket.accept()
+    allowed, auth_code = check_authorization(websocket.headers.get("authorization", ""))
+    if not allowed:
+        record_audit(
+            "auth_denied",
+            target_type="terminal_ws",
+            target_id=project_id,
+            detail={"code": auth_code},
+        )
+        await websocket.send_json({"type": "error", "detail": auth_code})
+        await websocket.close(code=1008)
+        return
     if not is_local_host(websocket.headers.get("host", "")):
         await websocket.send_json({"type": "error", "detail": "terminal_public_host_blocked"})
         await websocket.close(code=1008)
@@ -120,6 +135,12 @@ async def terminal_socket(
             command = str(message.get("command", ""))
             path = str(message.get("path", ""))
             result = execute_read_only(root, command, path)
+            record_audit(
+                "terminal_command",
+                target_type="project",
+                target_id=project_id,
+                detail={"command": command, "path": path[:200], "status": result["status"]},
+            )
             await websocket.send_json({"type": "result", "command": command, **result})
     except WebSocketDisconnect:
         return

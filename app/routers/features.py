@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from sqlmodel import Session, select
 
 from app.db import get_session, utcnow
+from app.audit import record_audit
 from app.models import (
     FEATURE_STATUSES,
     Feature,
@@ -315,6 +316,18 @@ def approve_feature_plan_gate(
             session.add(task)
 
     session.commit()
+    record_audit(
+        f"plan_gate_{gate_code}",
+        actor=reviewer_name,
+        role="approver",
+        target_type="feature",
+        target_id=feature_id,
+        detail={
+            "plan_key": plan_key,
+            "gate_code": gate_code,
+            "created": created,
+        },
+    )
     decisions = gate_decisions(session, feature_id, plan_key)
     h1_approved = any(task.approved_by_human for task in latest_tasks) or ("H1" in decisions)
     h2_approved = "H2" in decisions

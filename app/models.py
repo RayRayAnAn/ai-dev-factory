@@ -240,6 +240,17 @@ class DocumentStatusUpdate(SQLModel):
     status: str
 
 
+class AuditLog(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    actor: str = "anonymous"
+    role: Optional[str] = None
+    action: str = Field(index=True)
+    target_type: str = ""
+    target_id: Optional[int] = None
+    detail_json: str = ""
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+
+
 def init_db() -> None:
     SQLModel.metadata.create_all(engine)
 

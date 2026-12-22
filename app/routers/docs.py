@@ -3,6 +3,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
+from app.audit import record_audit
+
 from app.db import get_session
 from app.models import DOC_STAGES, DOC_STATUSES, Document, DocumentCreate, DocumentStatusUpdate, DocumentUpdate, Project
 
@@ -86,5 +88,13 @@ def update_document_status(doc_id: int, payload: DocumentStatusUpdate, session: 
         doc.version += 1
     session.add(doc)
     session.commit()
+    record_audit(
+        "document_status_change",
+        actor=(doc.owner or "anonymous"),
+        role="approver" if payload.status in {"review", "published"} else None,
+        target_type="document",
+        target_id=doc.id,
+        detail={"previous": previous, "new": payload.status, "version": doc.version},
+    )
     session.refresh(doc)
     return doc

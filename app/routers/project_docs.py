@@ -4,11 +4,12 @@ import shutil
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlmodel import Session
 
 from app.db import get_session
 from app.models import Project
+from app.accounts import visible_project_ids
 
 router = APIRouter(prefix="/api/projects", tags=["project-docs"])
 
@@ -33,9 +34,8 @@ def _docs_root(root: Path) -> Path:
     return docs
 
 
-@router.post("/{project_id}/bootstrap-docs")
-def bootstrap_project_docs(project_id: int, db_session: Session = Depends(get_session)):
-    root = _project_root(project_id, db_session)
+def copy_lifecycle_into_root(root: Path) -> dict:
+    """Copy the 38 lifecycle templates into root/docs; safe-root checked."""
     source = TEMPLATES_ROOT.resolve()
     if not source.is_dir():
         return {"status": "template_missing", "reason": f"模板目录不存在：{source.name}"}
@@ -61,6 +61,12 @@ def bootstrap_project_docs(project_id: int, db_session: Session = Depends(get_se
         "copied_files": copied,
         "skipped_existing": skipped,
     }
+
+
+@router.post("/{project_id}/bootstrap-docs")
+def bootstrap_project_docs(project_id: int, db_session: Session = Depends(get_session)):
+    root = _project_root(project_id, db_session)
+    return copy_lifecycle_into_root(root)
 
 
 @router.get("/{project_id}/docs-tree")

@@ -241,3 +241,13 @@ A账号登录→建项目“电商后台”+GitHub URL→docs00–08落盘→选
 
 - v0.20/v0.21已有：项目/workspace/docs/features六角色计划/H1H2/audit/RBAC/Vault/Alembic；`agentprofile.project_id/leader_flag/template_code/skills_json/hermes_profile`、`kanbantasklink`；真实Hermes board `ai-dev-factory`+project p_77840c12；`hermes -z`项目Chat桥实测可用；templates count7/spawn_supported=false诚实。
 - 本轮直接新增的是账号/模板真建profile/dispatch链/poller/删除级联；旧控制面不复刻。
+
+## 20. 本轮真实落地切片
+
+- Accounts：PBKDF2+HttpOnly cookie；username/password/nickname必填，phone/email可选；跨账号项目404。
+- Projects：owner_account_id + 登录建项目自动 `/Users/rayray/projects/<account>/<slug>`，复制38 lifecycle docs；未登录只读 legacy owner-null。
+- 隔离门：nested `/api/projects/{id}/...`与workspace project_id owner gate；docs/features list/create按本账号过滤。
+- RoleTemplate：DB seed7角色，编辑skills/tools/MCP显式version++，agents_using_count按账号；agent新建读取最新模板。
+- D1：typed slug确认硬删，cascade DB文档/Feature/team；Hermes profile/board未provision时如实`not_provisioned`。
+- 证据：Alembic `481428a6d3ef`；pytest **114 passed / 87.92% coverage**；UI v023 flow + v04 `30 views overflow0 errors[]`；live SQLite升级并重启8089。
+

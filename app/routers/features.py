@@ -3,14 +3,16 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from sqlmodel import Session, select
 
+from app.accounts import can_access_project, visible_project_ids
 from app.db import get_session, utcnow
 from app.audit import record_audit
 from app.models import (
     FEATURE_STATUSES,
+    AgentProfile,
     Feature,
     FeatureCreate,
     FeatureHistory,
@@ -126,17 +128,18 @@ def dispatch_state() -> dict[str, str]:
 
 
 @router.get("")
-def list_features(project_id: int | None = None, session: Session = Depends(get_session)):
-    statement = select(Feature).order_by(Feature.id)
-    if project_id is not None:
-        statement = statement.where(Feature.project_id == project_id)
+def list_features(project_id: int | None = None, request: Request = ..., session: Session = Depends(get_session)):
+    visible_ids = visible_project_ids(request, session)
+    if project_id is not None and int(project_id) not in visible_ids:
+        raise HTTPException(status_code=404, detail="项目不存在或不属于当前账号")
+    statement = select(Feature).where(Feature.project_id.in_(visible_ids)).order_by(Feature.id)
     return session.exec(statement).all()
 
 
 @router.post("", status_code=201)
-def create_feature(payload: FeatureCreate, session: Session = Depends(get_session)):
+def create_feature(payload: FeatureCreate, request: Request = ..., session: Session = Depends(get_session)):
     project = session.get(Project, payload.project_id)
-    if project is None or project.deleted:
+    if not can_access_project(request, project):
         raise HTTPException(status_code=404, detail="项目不存在")
     feature = Feature(
         project_id=payload.project_id,

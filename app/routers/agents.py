@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
-from app.models import AgentGatewayStart, AgentProfile, AgentProfileCreate, engine
+from app.models import AgentGatewayStart, AgentProfile, AgentProfileCreate, RoleTemplate, engine
 from fastapi import APIRouter
 
 router = APIRouter(prefix="/api/agents", tags=["agents"])
@@ -84,6 +84,10 @@ def serialize_agent(profile: AgentProfile) -> dict:
         tools = json.loads(profile.tools_json)
     except ValueError:
         tools = []
+    try:
+        mcp_servers = json.loads(getattr(profile, "mcp_json", "") or "[]")
+    except ValueError:
+        mcp_servers = []
     return {
         "id": profile.id,
         "code": profile.code,
@@ -96,6 +100,7 @@ def serialize_agent(profile: AgentProfile) -> dict:
         "model_profile_id": profile.model_profile_id,
         "skills": skills if isinstance(skills, list) else [],
         "tools": tools if isinstance(tools, list) else [],
+        "mcp_servers": mcp_servers if isinstance(mcp_servers, list) else [],
         "hermes_profile": profile.hermes_profile,
         "status": profile.status,
         "created_at": profile.created_at.isoformat(),
@@ -129,9 +134,28 @@ def create_agent(payload: AgentProfileCreate):
         )
     skills_json = payload.skills_json
     tools_json = payload.tools_json
+    mcp_json = payload.mcp_json
     if template and skills_json is None:
         skills_json = json.dumps(template["skills"], ensure_ascii=False)
     if template and tools_json is None:
+        tools_json = json.dumps(template["tools"], ensure_ascii=False)
+    if payload.template_code:
+        with Session(engine, expire_on_commit=False) as db_session:
+            latest = db_session.exec(
+                select(RoleTemplate).where(RoleTemplate.code == payload.template_code)
+            ).first()
+        if latest is not None:
+            template = {
+                "code": latest.code,
+                "name": latest.name,
+                "role_description": latest.role_description,
+                "skills": json.loads(latest.skills_json or "[]"),
+                "tools": json.loads(latest.tools_json or "[]"),
+                "mcp_servers": json.loads(latest.mcp_json or "[]"),
+            }
+    if template and payload.skills_json is None:
+        skills_json = json.dumps(template["skills"], ensure_ascii=False)
+    if template and payload.tools_json is None:
         tools_json = json.dumps(template["tools"], ensure_ascii=False)
     name = payload.name or (template["name"] if template else payload.code)
     role_description = payload.role_description or (template["role_description"] if template else "")
@@ -147,6 +171,7 @@ def create_agent(payload: AgentProfileCreate):
             model_profile_id=payload.model_profile_id,
             skills_json=skills_json or "[]",
             tools_json=tools_json or "[]",
+            mcp_json=mcp_json or (json.dumps(template.get("mcp_servers", []), ensure_ascii=False) if template else "[]"),
             status="unlinked",
         )
         session.add(record)

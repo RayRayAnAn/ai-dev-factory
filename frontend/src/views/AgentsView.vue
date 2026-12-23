@@ -72,8 +72,9 @@ onMounted(loadRegistry);
       <p class="eyebrow">Agents / registry</p>
       <h1>智能体注册表</h1>
       <p class="muted">
-        六角色模板 + Hermes profile 登记；staging 不伪造 worker/gateway spawn。
+        七角色模板 + Hermes profile 登记；staging 不伪造 worker/gateway spawn。
       </p>
+      <RouterLink to="/role-templates" class="btn btn-primary">角色模板卡片 →</RouterLink>
     </section>
 
     <div class="grid cards-grid">

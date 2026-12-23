@@ -6,7 +6,7 @@
 - Tests always use the SQLite fixture DB (`APP_DATABASE_URL` cleared in conftest); PostgreSQL integration test creates/drops its own throwaway DB (`make test-pg`).
 - Frontend: Vue 3 + TypeScript + Vite 7 + TailwindCSS 3, Vue Router hash history, Pinia. Base `/ui/`; views Dashboard/Projects(+Detail Files/Git/Terminal)/Docs/Features(plan/workflow)/Board(cards)/Execution/Agents(v0.19 registry).
 - Docs: VitePress 1.6, base `/docs-site/`, lifecycle stages `00–08`.
-- CI: GitHub hosted Actions workflow + branch ruleset JSON; latest green runs through v0.18 (e.g. `51207144215` sha2626def 4/4 backend-tests/frontend-build/docs-build/secret-scan); ruleset application blocked by GitHub Free private plan. No local Runner.
+- CI: GitHub hosted Actions workflow + branch ruleset JSON; latest green runs through v0.19 (`51209013273` sha6b6507d 4/4 backend-tests/frontend-build/docs-build/secret-scan); ruleset application blocked by GitHub Free private plan. No local Runner.
 - Remote onboarding: private repo `RayRayAnAn/ai-dev-factory`; staging push HTTPS + PAT askpass (token not in remote/logs); SSH key upload blocked by PAT scope, SSH443 pending.
 
 ## Commands

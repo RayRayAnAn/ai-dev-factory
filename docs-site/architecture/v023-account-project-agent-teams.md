@@ -259,7 +259,8 @@ A账号登录→建项目“电商后台”+GitHub URL→docs00–08落盘→选
 - 角色SOUL重写为项目角色；预置 local skills：`project-role` + RoleTemplate named skills（commander=`flow-supervision`,`quality-gate`；dev-master=`implementation`,`self-build`等），每skill为真实可enabled的SKILL.md。
 - MCP诚实：RoleTemplate mcp为空→`mcp_unconfigured`；声明名未真实配置→`declared_unavailable`，不伪造工具可用。
 - Manifest落项目workspace `agents/<ns>/manifest.json`+`skills.json`，记录namespace/skills/tools/mcp_state/feishu_env_copied=false；AgentProfile回写`hermes_profile=namespace`、status=`configured`，不标running。
-- **App真实endpoint smoke**：隔离DB `/private/tmp/ui_v023c.db` + account1/project1 commander；创建 `a1p1commander1`，`hermes profile show → Model deepseek-v41-oq2e / Skills 3`；enabled `flow-supervision,project-role,quality-gate`；manifest written、team回写configured。
+- **App真实endpoint smoke**：隔离DB `/private/tmp/ui_v023c.db` + account1/project1 commander；最终namespace `a1p1appprovisionsmokecommander1`（slug隔离同IDs），真实CLI创建；`hermes profile show → Model deepseek-v41-oq2e / Skills 3`；enabled `flow-supervision,project-role,quality-gate`；config仅model块246 bytes、`.env`空无Feishu keys；manifest written、team回写configured。
+- 验证：`117 passed / 1 skipped / 87.80% coverage`；docs build exit0、页面HTTP200。
 - **UI flow**：375/768 login→项目→团队→click provision真实POST200；`total6 overflow0 errorViews[] failing[]`，截图 `/private/tmp/project-agent-shots-v024/*.png`。
 - **Kanban worker smoke**：真实profile `v23smokecmdr` chat回答角色身份；board `v23smokedemo` task `t_dcd34816` ready→spawn PID74719 run1 **37s** → done summary `SMOKE_OK: v23smokecmdr real spawn`；worker session CLI真实存在。
 - **诚实边界**：provision response仍 `spawn_supported_for_project_tasks=false`；项目卡真dispatch需H1/H2/review人工批准，当前真实T1–T7=0；MCP catalog仅linear/n8n且非本项目必需，尚未装。

@@ -4,9 +4,9 @@
 - Backend: Python 3.11 (`uv` venv), FastAPI + SQLModel, SQLite MVP; PostgreSQL production path verified v0.11 via Compose `postgres` profile + psycopg; app runtime selects backend from `APP_DATABASE_URL`.
 - Alembic v0.18: baseline `aa58084e4176` + `f221cccfe7c3` (auditlog) + `bbb13f190843` (taskartifact/featurehistory/docversion/docapproval, feature reviewed_by/review_at) + `15ffc97a2458` (notificationsub/jobqueue) + `0b54f7421feb` (agentprofile gateway_port/api_key_env) + `fe4241158d28` (projectmember/vaultsecret); SQLite/PostgreSQL upgrade head verified 20 public tables incl alembic_version; downgrade base leaves alembic_version only. Do not claim hosted/production deploy green until real evidence.
 - Tests always use the SQLite fixture DB (`APP_DATABASE_URL` cleared in conftest); PostgreSQL integration test creates/drops its own throwaway DB (`make test-pg`).
-- Frontend: Vue 3 + TypeScript + Vite 7 + TailwindCSS 3, Vue Router hash history, Pinia. Base `/ui/`.
+- Frontend: Vue 3 + TypeScript + Vite 7 + TailwindCSS 3, Vue Router hash history, Pinia. Base `/ui/`; views Dashboard/Projects(+Detail Files/Git/Terminal)/Docs/Features(plan/workflow)/Board(cards)/Execution/Agents(v0.19 registry).
 - Docs: VitePress 1.6, base `/docs-site/`, lifecycle stages `00–08`.
-- CI: GitHub hosted Actions workflow + branch ruleset JSON; hosted run `51110354472` green 4/4 (backend-tests/frontend-build/docs-build/secret-scan); ruleset application blocked by GitHub Free private plan. No local Runner.
+- CI: GitHub hosted Actions workflow + branch ruleset JSON; latest green runs through v0.18 (e.g. `51207144215` sha2626def 4/4 backend-tests/frontend-build/docs-build/secret-scan); ruleset application blocked by GitHub Free private plan. No local Runner.
 - Remote onboarding: private repo `RayRayAnAn/ai-dev-factory`; staging push HTTPS + PAT askpass (token not in remote/logs); SSH key upload blocked by PAT scope, SSH443 pending.
 
 ## Commands

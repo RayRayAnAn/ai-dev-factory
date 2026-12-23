@@ -6,6 +6,7 @@ import DocsView from './views/DocsView.vue';
 import FeaturesView from './views/FeaturesView.vue';
 import BoardView from './views/BoardView.vue';
 import ExecutionView from './views/ExecutionView.vue';
+import AgentsView from './views/AgentsView.vue';
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -18,6 +19,7 @@ const router = createRouter({
     { path: '/features', component: FeaturesView, meta: { label: 'Feature' } },
     { path: '/board', component: BoardView, meta: { label: '看板' } },
     { path: '/execution', component: ExecutionView, meta: { label: '执行' } },
+    { path: '/agents', component: AgentsView, meta: { label: '智能体' } },
   ],
 });
 

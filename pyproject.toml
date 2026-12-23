@@ -1,7 +1,7 @@
 [project]
-name = "ai-dev-factory-v018"
-version = "0.18.0.dev0"
-description = "AI-native multi-agent development control plane v0.18 staging"
+name = "ai-dev-factory-v019"
+version = "0.19.0.dev0"
+description = "AI-native multi-agent development control plane v0.19 staging"
 requires-python = ">=3.11"
 dependencies = [
   "fastapi",

@@ -12,6 +12,7 @@ const navItems = [
   { label: '特性', path: '/features', icon: 'features' },
   { label: '看板', path: '/board', icon: 'board' },
   { label: '执行', path: '/execution', icon: 'execution' },
+  { label: '智能体', path: '/agents', icon: 'features' },
 ];
 
 const statusLabel = computed(() => {

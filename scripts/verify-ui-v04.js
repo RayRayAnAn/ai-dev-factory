@@ -9,6 +9,7 @@ const VIEWS = [
   { route: '/features', name: 'features' },
   { route: '/board', name: 'board' },
   { route: '/execution', name: 'execution' },
+  { route: '/agents', name: 'agents' },
   { route: '/projects/1', name: 'project-detail' },
 ];
 const WIDTHS = [

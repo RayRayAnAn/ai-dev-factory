@@ -1,4 +1,4 @@
-# AI Dev Factory v0.18.0-dev
+# AI Dev Factory v0.19.0-dev
 
 Local, runnable AI-native multi-agent development control plane staging prototype.
 Hermes Projects+Kanban remains the orchestration/human-gate source of truth; OpenHands is an optional execution backend and defaults off.
@@ -43,9 +43,9 @@ make verify-all
 - `migrations/env.py` uses `target_metadata=SQLModel.metadata`, overrides the placeholder URL via `APP_DATABASE_URL`/`APP_DB_PATH`, and enables SQLite batch mode; PostgreSQL uses transactional DDL.
 - PG credentials are env-only (mode600 temp file, not committed/echoed); tests force the SQLite fixture DB even if `APP_DATABASE_URL` is exported.
 
-## Endpoints (v0.18 staging)
+## Endpoints (v0.19 staging)
 
-- `GET /api/health` — version 0.18.0-dev, backend-aware SQLite/PostgreSQL health
+- `GET /api/health` — version 0.19.0-dev, backend-aware SQLite/PostgreSQL health
 - Projects: `GET/POST/DELETE /api/projects`, `GET /api/projects/{id}`
 - Features: `GET/POST /api/features`, `PATCH /api/features/{id}/status`
 - Feature→Task plan: `POST/GET /api/features/{id}/plan`; deterministic six-role draft, H1/H2 gates explicit, dispatch always not_dispatched (no Hermes task_id).
@@ -100,6 +100,13 @@ make verify-all
 - Vault Fernet: `APP_VAULT_KEY` env mode600; live config encryption_enabled=true plaintext_storage=false key_source=env APP_VAULT_KEY; store HTTP201 metadata only (ciphertext_length, no value/ciphertext echo); list count1 value_echo=false; verify same secret matches true then wrong false. No key →409 vault_key_unavailable.
 - Honest boundary: Chat/Terminal per-member role matrix not enforced yet (token gate + read-only terminal allowlist only); no external KMS/Vault server.
 
+## UI Agent registry (v0.19)
+
+- Frontend `/ui/#/agents` AgentsView reads real templates (`GET /api/agents/templates`) + registered profiles (`GET /api/agents`) + gateway config; no fake worker/spawn.
+- Build verified: vue-tsc --noEmit + vite build green (dist assets index-DQwb9PER.js 168.88kB/index-8w2Xb_3R.css 22.26kB).
+- UI e2e verified: `scripts/verify-ui-v04.js` total24 (8 views×3 widths 375/390/768), overflowCount0, errorViews[], failing[]; screenshots `/tmp/ui-shots-v04`.
+- Files/Git/Terminal panels already verified in ProjectDetailView; FR-22 pages present: Dashboard/Projects/Docs/Features workflow/Board cards/Execution/Agents registry.
+
 ## Auth + audit (v0.14)
 
 - Bearer token gate: `APP_AUTH_MODE=none|token`, secret only in env (`APP_API_TOKEN` mode600 temp file; never echoed/committed); `GET /api/auth/status` reports mode/token_configured/role without the secret; `GET /api/auth/probe` validates Bearer.
@@ -111,7 +118,7 @@ make verify-all
 ## GitHub hosted CI (v0.13)
 
 - Private repo created: `RayRayAnAn/ai-dev-factory` (private=true, default_branch=main), push over HTTPS with PAT askpass (token never stored in remote/config/logs); `origin` names only.
-- Hosted Actions green evidence: run id `51110354472`, head SHA `b6b95bb`, conclusion=success; jobs all success: backend-tests (pytest + coverage gate 84.31%≥80), frontend-build, docs-build, secret-scan (pinned gitleaks 8.30.1 binary; licensed action removed). Later pushes also green: v0.14 run `51114849316` sha 450705c; v0.15 run `51199819511` sha ca33eb6; v0.16 run `51203006866` sha cf1ab0e; v0.17 run `51204563367` sha ae7ca08 (4/4 jobs success each).
+- Hosted Actions green evidence: run id `51110354472`, head SHA `b6b95bb`, conclusion=success; jobs all success: backend-tests (pytest + coverage gate 84.31%≥80), frontend-build, docs-build, secret-scan (pinned gitleaks 8.30.1 binary; licensed action removed). Later pushes also green: v0.14 run `51114849316` sha 450705c; v0.15 run `51199819511` sha ca33eb6; v0.16 run `51203006866` sha cf1ab0e; v0.17 run `51204563367` sha ae7ca08; v0.18 run `51207144215` sha 2626def (4/4 jobs success each).
 - First hosted run `51109441922` on `426b2d9` failed backend-tests because repo-readiness test assumed no remote; fixed in `b6b95bb` and re-run green.
 - Branch ruleset application blocked honestly: `POST /repos/RayRayAnAn/ai-dev-factory/rulesets` → HTTP403 `Upgrade to GitHub Pro or make this repository public` (GitHub Free private repo cannot use rulesets/protected branches). No fabricated PR required-check enforcement; `.github/rulesets/main-protection.json` remains repo skeleton only.
 - SSH key upload via `/user/keys` → HTTP404 (PAT scope lacks public-key admin); SSH443 remote remains pending, staging push used HTTPS because github.com:443 was reachable.
@@ -139,4 +146,4 @@ make verify-all
 
 - Public tunnel deferred; LAN-first staging until stable authenticated access exists.
 - GitHub ruleset/protected-branch application pending plan decision (GitHub Pro upgrade or public repo); hosted Actions green already verified.
-- Remaining: frontend Agent registry + Files/Git panels (FR-22 partial); Chat/Terminal per-member role enforcement; external Vault/KMS integration.
+- Remaining: Chat/Terminal per-member role enforcement; external Vault/KMS integration; GitHub ruleset/protected branch requires plan decision.

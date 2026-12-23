@@ -25,6 +25,8 @@ export interface Feature {
   module?: string | null;
   priority: string;
   status: '待审查' | '待派发' | '开发中';
+  reviewed_by?: string | null;
+  review_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -190,6 +192,46 @@ export interface AgentTemplatesResponse {
   count: number;
   spawn_supported: boolean;
   templates: AgentTemplateItem[];
+}
+
+export interface TeamAgent {
+  id: number;
+  code: string;
+  name: string;
+  role_description: string;
+  template_code?: string | null;
+  project_id?: number | null;
+  leader_flag: boolean;
+  role_code?: string | null;
+  model_profile_id?: number | null;
+  skills: string[];
+  tools: string[];
+  hermes_profile?: string | null;
+  status: string;
+  created_at: string;
+}
+
+export interface ProjectTeamResponse {
+  status: 'ok';
+  project_id: number;
+  member_count: number;
+  leader_code?: string | null;
+  spawn_supported: boolean;
+  reason: string;
+  members: TeamAgent[];
+}
+
+export interface DocsTreeGroup {
+  stage_dir: string;
+  files: { path: string; size: number }[];
+}
+
+export interface ProjectDocsTreeResponse {
+  status: 'ok' | 'docs_missing';
+  reason?: string;
+  docs_root?: string;
+  file_count?: number;
+  groups?: DocsTreeGroup[];
 }
 
 

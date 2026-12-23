@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import hashlib
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlmodel import Session
+from sqlmodel import Session, SQLModel
 
 from app.db import get_session
 from app.models import Project
@@ -18,6 +20,25 @@ SKIP_DIRS = {".git", ".venv", "node_modules", "__pycache__", ".pytest_cache", ".
 SENSITIVE_NAMES = {".env", ".env.local", "api-key.txt", "github.env"}
 SENSITIVE_SUFFIXES = (".env", ".pem", ".key")
 SENSITIVE_PARTS = {".hermes", "secrets", ".ssh"}
+
+
+class FileSaveRequest(SQLModel):
+    path: str
+    content: str = ""
+
+
+class FileRenameRequest(SQLModel):
+    path: str
+    new_path: str
+
+
+class FileCopyRequest(SQLModel):
+    path: str
+    new_path: str
+
+
+class FileDeleteRequest(SQLModel):
+    path: str
 
 
 def _project_root(project_id: int, db_session: Session) -> Path:
@@ -149,3 +170,89 @@ def workspace_git(
         "output": output,
         "error_class": result.stderr.splitlines()[0][:180] if result.returncode != 0 and result.stderr else None,
     }
+
+
+def _save_target(root: Path, requested_path: str) -> tuple[Path, str]:
+    target, rel = _relative_target(root, requested_path)
+    if not rel:
+        raise HTTPException(status_code=403, detail="不能写 workspace 根目录本身")
+    if _is_sensitive(rel):
+        raise HTTPException(status_code=403, detail="敏感路径不可写入")
+    return target, rel
+
+
+@router.post("/file-save")
+def save_workspace_file(
+    payload: FileSaveRequest,
+    project_id: int = Query(...),
+    db_session: Session = Depends(get_session),
+):
+    root = _project_root(project_id, db_session)
+    target, rel = _save_target(root, payload.path)
+    encoded = payload.content.encode("utf-8")
+    if len(encoded) > MAX_FILE_BYTES:
+        return {"status": "too_large", "path": rel, "size": len(encoded)}
+    if target.exists() and not target.is_file():
+        raise HTTPException(status_code=409, detail="目标是目录，不能按文件保存")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(encoded)
+    return {
+        "status": "saved",
+        "path": rel,
+        "size": len(encoded),
+        "sha256": hashlib.sha256(encoded).hexdigest(),
+    }
+
+
+@router.post("/file-rename")
+def rename_workspace_file(
+    payload: FileRenameRequest,
+    project_id: int = Query(...),
+    db_session: Session = Depends(get_session),
+):
+    root = _project_root(project_id, db_session)
+    source, rel_source = _save_target(root, payload.path)
+    dest, rel_dest = _save_target(root, payload.new_path)
+    if not source.is_file():
+        raise HTTPException(status_code=404, detail="源文件不存在")
+    if dest.exists():
+        raise HTTPException(status_code=409, detail="目标已存在，不覆盖")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    source.rename(dest)
+    return {"status": "renamed", "from": rel_source, "to": rel_dest}
+
+
+@router.post("/file-copy")
+def copy_workspace_file(
+    payload: FileCopyRequest,
+    project_id: int = Query(...),
+    db_session: Session = Depends(get_session),
+):
+    root = _project_root(project_id, db_session)
+    source, rel_source = _save_target(root, payload.path)
+    dest, rel_dest = _save_target(root, payload.new_path)
+    if not source.is_file():
+        raise HTTPException(status_code=404, detail="源文件不存在")
+    if source.stat().st_size > MAX_FILE_BYTES:
+        return {"status": "too_large", "path": rel_source, "size": source.stat().st_size}
+    if dest.exists():
+        raise HTTPException(status_code=409, detail="目标已存在，不覆盖")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, dest)
+    return {"status": "copied", "from": rel_source, "to": rel_dest}
+
+
+@router.post("/file-delete")
+def delete_workspace_file(
+    payload: FileDeleteRequest,
+    project_id: int = Query(...),
+    db_session: Session = Depends(get_session),
+):
+    root = _project_root(project_id, db_session)
+    target, rel = _save_target(root, payload.path)
+    if not target.exists():
+        raise HTTPException(status_code=404, detail="目标不存在")
+    if target.is_dir():
+        raise HTTPException(status_code=409, detail="目录删除暂不支持；只删文件")
+    target.unlink()
+    return {"status": "deleted", "path": rel}

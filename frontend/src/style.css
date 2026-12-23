@@ -1128,6 +1128,20 @@ textarea::placeholder {
   background: var(--surface);
   border-color: rgba(163, 93, 43, .24);
 }
+.code-editor {
+  width: 100%;
+  min-height: clamp(160px, 34vh, 320px);
+  margin-block: .6rem;
+  padding: .62rem .7rem;
+  border-radius: .58rem;
+  border: 1px solid rgba(74, 54, 34, .18);
+  background: #fbf7ef;
+  color: var(--ink);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: .78rem;
+  line-height: 1.45;
+  resize: vertical;
+}
 .chat-log {
   display: flex;
   flex-direction: column;

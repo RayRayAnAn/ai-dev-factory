@@ -2,10 +2,10 @@ def test_agent_templates(client):
     response = client.get("/api/agents/templates")
     assert response.status_code == 200
     body = response.json()
-    assert body["count"] == 6
+    assert body["count"] == 7
     assert body["spawn_supported"] is False
     codes = [item["code"] for item in body["templates"]]
-    assert codes == ["dev-ray", "product-manager", "dev-master", "test-master", "code-reviewer", "ci-runner"]
+    assert codes == ["dev-ray", "product-manager", "dev-master", "test-master", "code-reviewer", "ci-runner", "commander"]
 
 
 def test_agent_profile_create_and_list(client):

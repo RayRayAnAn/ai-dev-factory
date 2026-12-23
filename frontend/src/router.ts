@@ -1,7 +1,7 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
 import DashboardView from './views/DashboardView.vue';
 import ProjectsView from './views/ProjectsView.vue';
-import ProjectDetailView from './views/ProjectDetailView.vue';
+import ProjectIdeView from './views/ProjectIdeView.vue';
 import DocsView from './views/DocsView.vue';
 import FeaturesView from './views/FeaturesView.vue';
 import BoardView from './views/BoardView.vue';
@@ -14,7 +14,7 @@ const router = createRouter({
     { path: '/', redirect: '/dashboard' },
     { path: '/dashboard', component: DashboardView, meta: { label: '总览' } },
     { path: '/projects', component: ProjectsView, meta: { label: '项目' } },
-    { path: '/projects/:id', component: ProjectDetailView, props: true, meta: { label: '项目详情' } },
+    { path: '/projects/:id', component: ProjectIdeView, props: true, meta: { label: '项目 IDE' } },
     { path: '/docs', component: DocsView, meta: { label: '文档' } },
     { path: '/features', component: FeaturesView, meta: { label: 'Feature' } },
     { path: '/board', component: BoardView, meta: { label: '看板' } },

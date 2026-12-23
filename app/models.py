@@ -110,6 +110,9 @@ class AgentProfile(SQLModel, table=True):
     name: str
     role_description: str = ""
     template_code: Optional[str] = None
+    project_id: Optional[int] = Field(default=None, index=True)  # per-project roster; None=global registry
+    leader_flag: bool = False  # commander/leader for one project team; API enforces single leader
+    role_code: Optional[str] = None  # commander/dev-ray/product-manager/dev-master/test-master/code-reviewer/ci-runner
     model_profile_id: Optional[int] = Field(default=None, index=True)
     skills_json: str = "[]"
     tools_json: str = "[]"
@@ -133,6 +136,17 @@ class FeatureTaskDraft(SQLModel, table=True):
     dispatch_status: str = "not_dispatched"  # no Hermes Kanban write adapter/task_id yet
     approved_by_human: bool = False  # only records explicit H1 reviewer; H2 remains pending
     reviewer_name: Optional[str] = None
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class KanbanTaskLink(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    feature_id: int = Field(index=True)
+    plan_key: str = Field(index=True)  # feature-{id}-vN
+    role_code: str
+    hermes_task_id: str = Field(index=True, unique=True)  # written only after verified CLI create
+    board_slug: Optional[str] = None
+    title: str = ""
     created_at: datetime = Field(default_factory=utcnow)
 
 
@@ -186,6 +200,9 @@ class AgentProfileCreate(SQLModel):
     name: Optional[str] = None
     role_description: Optional[str] = None
     template_code: Optional[str] = None
+    project_id: Optional[int] = None
+    leader_flag: bool = False
+    role_code: Optional[str] = None
     model_profile_id: Optional[int] = None
     skills_json: Optional[str] = None
     tools_json: Optional[str] = None

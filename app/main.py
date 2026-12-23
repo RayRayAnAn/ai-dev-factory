@@ -28,6 +28,9 @@ from app.routers.execution import router as execution_router
 from app.routers.features import router as features_router
 from app.routers.health import router as health_router
 from app.routers.projects import router as projects_router
+from app.routers.project_team import router as project_team_router
+from app.routers.project_docs import router as project_docs_router
+from app.routers.kanban_dispatch import router as kanban_dispatch_router
 from app.routers.terminal import router as terminal_router
 from app.routers.workspace import router as workspace_router
 
@@ -57,7 +60,7 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 
-for router in [health_router, projects_router, features_router, docs_router,
+for router in [health_router, projects_router, project_team_router, project_docs_router, kanban_dispatch_router, features_router, docs_router,
                cards_router, execution_router, workspace_router, chat_router, terminal_router,
                github_router, cron_router, models_router, agents_router,
                audit_router, auth_router, artifacts_router,

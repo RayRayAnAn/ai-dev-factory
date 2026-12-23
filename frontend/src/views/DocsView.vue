@@ -81,6 +81,9 @@ async function submit() {
   }
 }
 
+const docReviewers = reactive<Record<number, string>>({});
+const approvingId = ref<number | null>(null);
+
 async function moveStatus(doc: Document, status: 'review' | 'published') {
   updatingStatusId.value = doc.id;
   try {
@@ -94,6 +97,32 @@ async function moveStatus(doc: Document, status: 'review' | 'published') {
     store.notify(`状态更新失败：${(err as Error).message}`, 'error');
   } finally {
     updatingStatusId.value = null;
+  }
+}
+
+async function approveAndPublish(doc: Document) {
+  const reviewer = (docReviewers[doc.id] ?? '').trim();
+  if (!reviewer) {
+    store.notify('发布前必须填写实名审批人；拒绝匿名批准。', 'error');
+    return;
+  }
+  approvingId.value = doc.id;
+  try {
+    await fetchJson(`/api/docs/${doc.id}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ reviewer_name: reviewer, decision: 'approved' }),
+    });
+    const updated = await fetchJson<Document>(`/api/docs/${doc.id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'published' }),
+    });
+    store.notify(`「${updated.title}」审批通过并发布 · v${updated.version}（快照已记）`, 'success');
+    await store.loadDocs();
+  } catch (err) {
+    const message = err instanceof ApiError ? err.message : String(err);
+    store.notify(`审批/发布失败：${message}`, 'error');
+  } finally {
+    approvingId.value = null;
   }
 }
 
@@ -196,16 +225,21 @@ function toggleDoc(docId: number) {
         >
           送审 → review
         </button>
+      </footer>
+
+      <div v-if="doc.status === 'review'" class="filter-row">
+        <label class="field"><span>审批人 *</span>
+          <input v-model="docReviewers[doc.id]" placeholder="实名，如 owner-ray" />
+        </label>
         <button
-          v-if="doc.status === 'review'"
           class="btn btn-primary"
           type="button"
-          :disabled="updatingStatusId === doc.id"
-          @click="moveStatus(doc, 'published')"
+          :disabled="approvingId === doc.id || !(docReviewers[doc.id] ?? '').trim()"
+          @click="approveAndPublish(doc)"
         >
-          发布 → published
+          {{ approvingId === doc.id ? '审批/发布中…' : '人工审批通过并发布' }}
         </button>
-      </footer>
+      </div>
     </article>
   </div>
 </template>

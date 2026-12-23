@@ -223,6 +223,30 @@ export interface ProjectTeamResponse {
   members: TeamAgent[];
 }
 
+export interface ProjectProvisionRecord {
+  agent_code: string;
+  namespace: string;
+  profile_dir_exists: boolean;
+  model_config_written?: boolean;
+  skills_count_local?: number;
+  mcp_state: 'mcp_unconfigured' | 'declared_unavailable';
+  manifest_state: string;
+  status: 'created' | 'existing_verified';
+}
+
+export interface ProjectProvisionResponse {
+  status: 'provisioned' | 'provisioned_existing' | 'partial';
+  project_id: number;
+  account_id?: number | null;
+  counts: { agents: number; created: number; existing: number; failed: number };
+  leader_count: number;
+  single_leader_enforced: boolean;
+  spawn_supported_for_project_tasks: false;
+  kanban_worker_smoke_separate?: boolean;
+  profiles_root?: string;
+  records: ProjectProvisionRecord[];
+}
+
 export interface DocsTreeGroup {
   stage_dir: string;
   files: { path: string; size: number }[];

@@ -251,3 +251,17 @@ A账号登录→建项目“电商后台”+GitHub URL→docs00–08落盘→选
 - D1：typed slug确认硬删，cascade DB文档/Feature/team；Hermes profile/board未provision时如实`not_provisioned`。
 - 证据：Alembic `481428a6d3ef`；pytest **114 passed / 87.92% coverage**；UI v023 flow + v04 `30 views overflow0 errors[]`；live SQLite升级并重启8089。
 
+## 21. v0.24-B2真实落地：Hermes profile provision + Kanban spawn smoke
+
+- App新增 `POST /api/projects/{id}/provision-profiles`；owner-scoped，legacy owner-null返回409 `account_required_for_provision`。
+- Namespace `<a{account_id}p{project_id}{slug}{role_code}{agent_id}>`（lowercase alnum≤64，slug截18字符）；只对本项目AgentProfile roster创建profile；隔离DB/live同IDs不撞名。
+- 真实命令 `/opt/hermes-tools/hermes-agent/bin/hermes profile create <ns> --no-alias`；只复制allcontrol **model块**，不clone Feishu `.env/SOUL`；profile目录700、config/SOUL600。
+- 角色SOUL重写为项目角色；预置 local skills：`project-role` + RoleTemplate named skills（commander=`flow-supervision`,`quality-gate`；dev-master=`implementation`,`self-build`等），每skill为真实可enabled的SKILL.md。
+- MCP诚实：RoleTemplate mcp为空→`mcp_unconfigured`；声明名未真实配置→`declared_unavailable`，不伪造工具可用。
+- Manifest落项目workspace `agents/<ns>/manifest.json`+`skills.json`，记录namespace/skills/tools/mcp_state/feishu_env_copied=false；AgentProfile回写`hermes_profile=namespace`、status=`configured`，不标running。
+- **App真实endpoint smoke**：隔离DB `/private/tmp/ui_v023c.db` + account1/project1 commander；最终namespace `a1p1appprovisionsmokecommander1`（slug隔离同IDs），真实CLI创建；`hermes profile show → Model deepseek-v41-oq2e / Skills 3`；enabled `flow-supervision,project-role,quality-gate`；config仅model块246 bytes、`.env`空无Feishu keys；manifest written、team回写configured。
+- 验证：`117 passed / 1 skipped / 87.80% coverage`；docs build exit0、页面HTTP200。
+- **UI flow**：375/768 login→项目→团队→click provision真实POST200；`total6 overflow0 errorViews[] failing[]`，截图 `/private/tmp/project-agent-shots-v024/*.png`。
+- **Kanban worker smoke**：真实profile `v23smokecmdr` chat回答角色身份；board `v23smokedemo` task `t_dcd34816` ready→spawn PID74719 run1 **37s** → done summary `SMOKE_OK: v23smokecmdr real spawn`；worker session CLI真实存在。
+- **诚实边界**：provision response仍 `spawn_supported_for_project_tasks=false`；项目卡真dispatch需H1/H2/review人工批准，当前真实T1–T7=0；MCP catalog仅linear/n8n且非本项目必需，尚未装。
+

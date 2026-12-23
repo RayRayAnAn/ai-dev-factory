@@ -7,8 +7,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, SQLModel, select
 
-from app.models import AgentProfile, AgentProfileCreate, Project, engine
+from app.models import AgentProfile, AgentProfileCreate, Project, RoleTemplate, engine
 from app.routers.agents import serialize_agent
+from app.routers.role_templates import _seed_defaults
 
 router = APIRouter(prefix="/api/projects", tags=["project-teams"])
 
@@ -68,17 +69,22 @@ def create_project_agent(project_id: int, payload: AgentProfileCreate):
         _project_or_404(session, project_id)
         if payload.leader_flag and _has_other_leader(session, project_id):
             raise HTTPException(status_code=409, detail="该项目已有 leader；一个项目只允许一个 leader")
+        _seed_defaults(session)
+        template = session.exec(
+            select(RoleTemplate).where(RoleTemplate.code == (payload.template_code or role_code))
+        ).first()
         record = AgentProfile(
             code=payload.code.strip(),
-            name=payload.name or role_code,
-            role_description=payload.role_description or "",
+            name=payload.name or (template.name if template else role_code),
+            role_description=payload.role_description or (template.role_description if template else ""),
             template_code=payload.template_code,
             project_id=project_id,
             leader_flag=payload.leader_flag,
             role_code=role_code,
             model_profile_id=payload.model_profile_id,
-            skills_json=payload.skills_json or "[]",
-            tools_json=payload.tools_json or "[]",
+            skills_json=payload.skills_json or (template.skills_json if template else "[]"),
+            tools_json=payload.tools_json or (template.tools_json if template else "[]"),
+            mcp_json=payload.mcp_json or (template.mcp_json if template else "[]"),
             status="unlinked",  # no live spawn claim until verified
         )
         session.add(record)

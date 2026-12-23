@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 import ipaddress
 
 from app.audit import record_audit
-from app.auth import check_authorization
+from app.auth import auth_role, check_authorization, model_compute_decision
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 
@@ -107,6 +107,20 @@ def chat_stream(payload: ChatRequest, request: Request):
             content={
                 "detail": f"Chat SSE 认证失败：{auth_code}；拒绝匿名消耗本机模型算力。",
                 "code": auth_code,
+            },
+        )
+    compute_allowed, role_code = model_compute_decision()
+    if not compute_allowed:
+        record_audit(
+            "rbac_denied",
+            target_type="chat",
+            detail={"code": role_code, "actor_role": auth_role()},
+        )
+        return JSONResponse(
+            status_code=503 if role_code == "auth_role_invalid" else 403,
+            content={
+                "detail": f"Chat RBAC 拒绝：{role_code}；viewer 不消耗本机模型算力。",
+                "code": role_code,
             },
         )
     settings = _model_settings()

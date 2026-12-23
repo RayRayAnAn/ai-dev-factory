@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSock
 from sqlmodel import Session
 
 from app.audit import record_audit
-from app.auth import auth_mode, auth_status, check_authorization
+from app.auth import auth_mode, auth_role_valid, auth_status, check_authorization
 from app.db import get_session
 from app.models import Project
 from app.routers.chat import is_local_host
@@ -107,6 +107,16 @@ async def terminal_socket(
             detail={"code": auth_code},
         )
         await websocket.send_json({"type": "error", "detail": auth_code})
+        await websocket.close(code=1008)
+        return
+    if not auth_role_valid():
+        record_audit(
+            "rbac_denied",
+            target_type="terminal_ws",
+            target_id=project_id,
+            detail={"code": "auth_role_invalid"},
+        )
+        await websocket.send_json({"type": "error", "detail": "auth_role_invalid"})
         await websocket.close(code=1008)
         return
     if not is_local_host(websocket.headers.get("host", "")):

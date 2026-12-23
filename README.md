@@ -1,4 +1,4 @@
-# AI Dev Factory v0.19.0-dev
+# AI Dev Factory v0.20.0-dev
 
 Local, runnable AI-native multi-agent development control plane staging prototype.
 Hermes Projects+Kanban remains the orchestration/human-gate source of truth; OpenHands is an optional execution backend and defaults off.
@@ -17,7 +17,7 @@ Legacy Vue-CDN bootstrap remains at `/static/app.js` for fallback only.
 ## Build + verify
 
 ```bash
-make test        # pytest: 86 tests SQLite fixture (+1 PG integration auto-skipped unless APP_DATABASE_URL); measured coverage 87.38% (2124 statements / 268 missed)
+make test        # pytest: 91 passed, 1 skipped (PG integration auto-skip unless APP_DATABASE_URL); measured coverage 87.48% (2156 statements /270 missed)
 make test-pg     # requires APP_DATABASE_URL; runs real PostgreSQL temp-DB upgrade/downgrade integration test
 make migrate     # Alembic upgrade head against APP_DB_PATH/APP_DATABASE_URL
 make pg-up       # Compose postgres:16 profile, 127.0.0.1:5432 healthy (POSTGRES_PASSWORD via env, not repo)
@@ -43,9 +43,9 @@ make verify-all
 - `migrations/env.py` uses `target_metadata=SQLModel.metadata`, overrides the placeholder URL via `APP_DATABASE_URL`/`APP_DB_PATH`, and enables SQLite batch mode; PostgreSQL uses transactional DDL.
 - PG credentials are env-only (mode600 temp file, not committed/echoed); tests force the SQLite fixture DB even if `APP_DATABASE_URL` is exported.
 
-## Endpoints (v0.19 staging)
+## Endpoints (v0.20 staging)
 
-- `GET /api/health` — version 0.19.0-dev, backend-aware SQLite/PostgreSQL health
+- `GET /api/health` — version 0.20.0-dev, backend-aware SQLite/PostgreSQL health
 - Projects: `GET/POST/DELETE /api/projects`, `GET /api/projects/{id}`
 - Features: `GET/POST /api/features`, `PATCH /api/features/{id}/status`
 - Feature→Task plan: `POST/GET /api/features/{id}/plan`; deterministic six-role draft, H1/H2 gates explicit, dispatch always not_dispatched (no Hermes task_id).
@@ -98,7 +98,7 @@ make verify-all
 - Project members: `POST/GET /api/projects/{id}/members` roles admin/approver/dev/viewer; live project2 ray-live=admin + review-live=approver count2, duplicate same member→409 member_duplicate; blank name/unknown role/project missing rejected.
 - Approval RBAC enforced when members exist: live outsider-live gate H1→403 `role_forbidden` detail names project; approver review-live gate→200 gate_recorded, feature review→reviewed/待派发; doc approve outsider-live→403 role_forbidden, approver→201 recorded.
 - Vault Fernet: `APP_VAULT_KEY` env mode600; live config encryption_enabled=true plaintext_storage=false key_source=env APP_VAULT_KEY; store HTTP201 metadata only (ciphertext_length, no value/ciphertext echo); list count1 value_echo=false; verify same secret matches true then wrong false. No key →409 vault_key_unavailable.
-- Honest boundary: Chat/Terminal per-member role matrix not enforced yet (token gate + read-only terminal allowlist only); no external KMS/Vault server.
+- Honest boundary: token-mode role semantics v0.20 enforced (`admin/approver/dev` may Chat model compute; `viewer` →403 `role_forbidden_model_compute`, invalid role→503/WS error `auth_role_invalid`); per-member token registry deferred by user single-user staging; no external KMS/Vault server.
 
 ## UI Agent registry (v0.19)
 
@@ -112,8 +112,16 @@ make verify-all
 - Bearer token gate: `APP_AUTH_MODE=none|token`, secret only in env (`APP_API_TOKEN` mode600 temp file; never echoed/committed); `GET /api/auth/status` reports mode/token_configured/role without the secret; `GET /api/auth/probe` validates Bearer.
 - Chat SSE token evidence live: no header → HTTP401 `auth_token_required` + audit row; valid Bearer on local Host → HTTP200 SSE reasoning delta from V4.1-oQ2e (thinking_budget 64, max_tokens 128). Public Host still blocked after auth.
 - Terminal WS token evidence live: websockets connect with Bearer → `pwd` result project_id=1, audit row actor=`approver:token`, role=approver, status=ok; invalid token → error `auth_token_invalid` + audit denial (TestClient).
-- Audit trail: new `auditlog` table/API `GET /api/audit?action=&limit=`; recorded plan gate H1/H2 approvals (actor reviewer, role approver), document status publish transitions, terminal commands, auth denials. Project-level RBAC (admin/approver/dev/viewer) is not implemented yet — only one staging token role.
+- Audit trail: new `auditlog` table/API `GET /api/audit?action=&limit=`; recorded plan gate H1/H2 approvals (actor reviewer, role approver), document status publish transitions, terminal commands, auth denials. Project-level RBAC v0.20 token role semantics: `APP_AUTH_ROLE` validated admin/approver/dev/viewer; Chat compute only admin/approver/dev, viewer→403 role_forbidden_model_compute, invalid→503 auth_role_invalid; Terminal WS invalid role closed auth_role_invalid, valid roles read-only allowlist. Per-member token registry deferred by user single-user staging.
 - Migration: incremental Alembic `f221cccfe7c3` auditlog; SQLite/PostgreSQL head verified 12 tables.
+
+## Token roles (v0.20)
+
+- Tests: `91 passed, 1 skipped` (+PG integration auto-skip); coverage **87.48%** (2156 statements /270 missed) ≥80 gate.
+- Live single-user admin: server `APP_AUTH_MODE=token` + secret env, `APP_AUTH_ROLE=admin`; `GET /api/auth/status` mode token, role_default admin, reason None; Chat Bearer on local Host → HTTP200 SSE 28 lines done event from V4.1-oQ2e.
+- Live viewer denial: role viewer, status reason None; Chat Bearer → HTTP403 `role_forbidden_model_compute` (no model compute); audit `rbac_denied` count1 target chat.
+- Invalid role: auth status reason `auth_role_invalid`, role_default None; Chat →503 same code; Terminal WS valid Bearer + invalid role → error `auth_role_invalid`, close1008. Unit tests cover all matrix cases.
+- Single-user decision: one admin token staging; no per-member registry/list until a second human/agent accesses API.
 
 ## GitHub hosted CI (v0.13)
 
@@ -126,10 +134,10 @@ make verify-all
 ## Scope boundaries
 
 - SQLite MVP is wired; PostgreSQL production path (Compose profile + psycopg) and Alembic are verified live in staging v0.11, but hosted/production deploy is not claimed.
-- Bearer token gate + audit trail wired v0.14; project member RBAC registry (admin/approver/dev/viewer) + gate/review/doc approval enforcement v0.18; Chat/Terminal per-member role matrix not enforced (token gate + read-only terminal allowlist only); Vault Fernet env-backed ciphertext registry v0.18, no external KMS/Vault server.
-- GitHub repo now public (`RayRayAnAn/ai-dev-factory`, API `private=false visibility=public`; head `13045ff` via PR #1); hosted Actions latest green run `51209366059` push + PR gate run `51219196058` 4/4 success. Ruleset id `30278549` active bypass never; direct push to main real-rejected rule violations (4/4 required checks expected); PR merge before checks HTTP405→after green HTTP200 merged sha13045ff — gate enforced end-to-end. Public code/docs only after secret-scan green; no secrets in repo.
-- GitHub webhook HMAC/dedup verified locally with dummy secret; live `GITHUB_WEBHOOK_SECRET` absent → 503 honest, no fabricated delivery. Remote repo now exists but ruleset not applied (plan blocker).
-- GitHub repo readiness verified live: ci.yml parsed 4 jobs backend-tests/docs-build/frontend-build/secret-scan; ruleset required checks match=true; remote names=["origin"] (public repo pushed); latest head=13045ff via PR #1 merge; hosted Actions PR run 51219196058 (4/4 jobs success); `actions_green=false` in app until runtime API integration, never fake green; ruleset id30278549 active bypass never applied remotely.
+- Bearer token gate + audit trail wired v0.14; project member RBAC registry (admin/approver/dev/viewer) + gate/review/doc approval enforcement v0.18; token-mode role semantics v0.20 (`admin/approver/dev` Chat compute allowed, `viewer` 403 role_forbidden_model_compute, invalid role rejected; Terminal valid roles read-only allowlist); per-member token registry deferred for single-user staging (no second person); Vault Fernet env-backed ciphertext registry v0.18, no external KMS/Vault server.
+- GitHub repo now public (`RayRayAnAn/ai-dev-factory`, API `private=false visibility=public`); recorded PR merge shas #1=`13045ff`, #2 docs-evidence=`168ff0f`; hosted push run `51209366059` + PR gate runs `51219196058/51219738301` all 4/4 success. Ruleset id `30278549` active bypass never; direct push to main real-rejected rule violations (4/4 required checks expected); PR merge before checks HTTP405→after green HTTP200 merged — gate enforced end-to-end. Public code/docs only after secret-scan green; no secrets in repo.
+- GitHub webhook HMAC/dedup verified locally with dummy secret; live `GITHUB_WEBHOOK_SECRET` absent → 503 honest, no fabricated delivery. Public repo exists; tunnel deferred so live webhook waits for public URL.
+- GitHub repo readiness verified live: ci.yml parsed 4 jobs backend-tests/docs-build/frontend-build/secret-scan; ruleset required checks match=true; remote names=["origin"] (public repo pushed); recorded merges via PR #1=13045ff, PR #2=168ff0f; hosted Actions push run 51209366059 + PR runs 51219196058/51219738301 (4/4 jobs success); `actions_green=false` in app until runtime API integration, never fake green; ruleset id30278549 active bypass never applied remotely.
 - Git-backed Cron plan verified live: `.cronjobs.yaml` parsed 2 jobs; runner_enabled=false, no local scheduler claim.
 - Model registry verified live: `V4.1-oQ2e local` id=1, key_presence=true without echo; real POST test `127.0.0.1:8000/v1/models` HTTP200, ids V4.1-oQ2e/Qwen38-27B-bf16, latency30ms.
 - Agent registry: six role templates actual; live `dev-ray-local` profile status=unlinked, `spawn_supported=false`, no fake Hermes worker/gateway.
@@ -145,5 +153,5 @@ make verify-all
 ## Next
 
 - Public tunnel deferred; LAN-first staging until stable authenticated access exists.
-- GitHub ruleset/protected-branch application pending plan decision (GitHub Pro upgrade or public repo); hosted Actions green already verified.
-- Remaining: Chat/Terminal per-member role enforcement; external Vault/KMS integration; GitHub ruleset/protected branch requires plan decision.
+- GitHub ruleset/protected-branch applied after user transitioned repo public; hosted Actions green and PR gate merge proof verified — no plan blocker remains.
+- Remaining: external Vault/KMS integration optional production; Cloudflare tunnel deferred by user (LAN-first staging); no active blocker for single-user local run.

@@ -5,6 +5,8 @@ import os
 
 
 AUTH_MODES = {"none", "token"}
+AUTH_ROLES = {"admin", "approver", "dev", "viewer"}
+MODEL_COMPUTE_ROLES = {"admin", "approver", "dev"}
 
 
 def auth_mode() -> str:
@@ -16,22 +18,46 @@ def configured_token() -> str:
     return (os.getenv("APP_API_TOKEN") or "").strip()
 
 
+def auth_role_raw() -> str:
+    return (os.getenv("APP_AUTH_ROLE", "admin") or "").strip()
+
+
 def auth_role() -> str:
-    return (os.getenv("APP_AUTH_ROLE", "admin") or "").strip() or "admin"
+    return auth_role_raw() or "admin"
+
+
+def auth_role_valid(role: str | None = None) -> bool:
+    return (auth_role() if role is None else role) in AUTH_ROLES
+
+
+def model_compute_decision(role: str | None = None) -> tuple[bool, str | None]:
+    """Token-mode role gate for Chat model compute; none mode stays permissive LAN."""
+    if auth_mode() != "token":
+        return True, None
+    chosen = auth_role() if role is None else role
+    if chosen not in AUTH_ROLES:
+        return False, "auth_role_invalid"
+    if chosen not in MODEL_COMPUTE_ROLES:
+        return False, "role_forbidden_model_compute"
+    return True, None
 
 
 def auth_status() -> dict:
     mode = auth_mode()
     configured = bool(configured_token())
+    role_ok = auth_role_valid() if mode == "token" and configured else True
+    reason: str | None = None
+    if mode not in AUTH_MODES:
+        reason = "auth_mode_invalid"
+    elif mode == "token" and not configured:
+        reason = "auth_token_not_configured"
+    elif mode == "token" and not role_ok:
+        reason = "auth_role_invalid"
     return {
         "mode": mode,
         "token_configured": configured if mode == "token" else False,
-        "role_default": auth_role() if mode == "token" and configured else None,
-        "reason": (
-            None
-            if mode in AUTH_MODES and (mode == "none" or configured)
-            else ("auth_token_not_configured" if mode == "token" else "auth_mode_invalid")
-        ),
+        "role_default": auth_role() if mode == "token" and configured and role_ok else None,
+        "reason": reason,
     }
 
 

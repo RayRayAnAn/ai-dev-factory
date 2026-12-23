@@ -27,7 +27,7 @@ make e2e-docs    # Playwright WebKit docs site 375/768
 - Secrets: PAT/API key/session key/HMAC only in profile `.env` mode600/Vault; workspace API must 403 `.env`, `*.pem/.key`, `.hermes/secrets/.ssh`.
 - Bind 0.0.0.0 for staging RFC1918 LAN; Chat POST/Terminal WS allow private LAN Host but public tunnel Host returns 403/close.
 - Chat POST and Terminal WS enforce `is_local_host`: public tunnel Host returns 403/close, no anonymous model compute or shell.
-- Auth v0.14: `APP_AUTH_MODE=none|token`; secret only env mode600 (never echo/commit); Chat SSE/Terminal WS require `Authorization: Bearer`; denials + terminal commands written to auditlog via `/api/audit`. Project-level RBAC not implemented.
+- Auth v0.14: `APP_AUTH_MODE=none|token`; secret only env mode600 (never echo/commit); Chat SSE/Terminal WS require `Authorization: Bearer`; denials + terminal commands written to auditlog via `/api/audit`. Auth/RBAC v0.20 role semantics: APP_AUTH_ROLE validated admin/approver/dev/viewer; token Chat compute only admin/approver/dev (viewer→403 role_forbidden_model_compute, invalid→503 auth_role_invalid); Terminal WS valid roles read-only allowlist/invalid closed; audit `rbac_denied` recorded. Single-user admin token staging, per-member registry deferred multi-user.
 - Audit v0.14: `GET /api/audit?action=&limit=`; record plan gates H1/H2 (actor reviewer), document publish transitions, terminal commands, auth denials; detail_json never contains secrets.
 - GitHub webhook: secret absent →503 honest; invalid HMAC→403; dedup X-GitHub-Delivery unique table, store only safe metadata (repo/action/ref/pr).
 - GitHub repo readiness: parse ci.yml jobs + ruleset required_status_checks; mismatch → `repo_skeleton_invalid`; only remote names returned (never URLs/credentials); `actions_green=false` until real hosted Actions evidence.
@@ -43,7 +43,7 @@ make e2e-docs    # Playwright WebKit docs site 375/768
 - Job queue v0.16: status queued/cancelled via API but `runner_enabled=false`; retry only from failed/cancelled, increments count resets queued; never fabricate execution/done.
 - Agent gateway v0.17: port registry 18000–18999 + api_key_env name only; spawn_supported=false (Hermes HERMES_HOME pin/adapter unverified); conflict→409, stop clears config only.
 - Backup/restore v0.17: `make backup` SQLite sqlite3 .backup / PG docker pg_dump gzip; `make restore-check FILE=` verifies integrity/tables/version, PG into throwaway DB then drops; backups mode700 gitignored.
-- RBAC v0.18: projectmember roles admin/approver/dev/viewer; gates/review/docs approval enforce approver/admin only when members exist (legacy no-members permissive); duplicate→409, invalid role→422.
+- RBAC: v0.18 projectmember roles admin/approver/dev/viewer; gates/review/docs approval enforce approver/admin only when members exist (legacy no-members permissive); duplicate→409, invalid role→422. v0.20 token-mode single actor env role semantics same enum; per-member registry deferred single-user.
 - Vault v0.18: APP_VAULT_KEY Fernet env mode600; ciphertext stored, plaintext/value never echoed/stored; verify endpoint boolean only; missing/invalid key →409 vault_key_unavailable.
 - Mobile baseline: 375/390 bottom tabs, 768+ sidebar; no horizontal overflow and controls ≥44px.
 - Docker/Colima sandbox: task worktree bind source must be VM-visible under host-mounted `$HOME`; host `/tmp` is guest tmp.

@@ -31,6 +31,7 @@ from app.routers.health import router as health_router
 from app.routers.projects import router as projects_router
 from app.routers.project_team import router as project_team_router
 from app.routers.project_docs import router as project_docs_router
+from app.routers.project_provision import router as project_provision_router
 from app.routers.kanban_dispatch import router as kanban_dispatch_router
 from app.models import engine
 from app.accounts import visible_project_ids
@@ -84,7 +85,7 @@ async def product_project_owner_gate(request: Request, call_next):
             return JSONResponse(status_code=404, content={"detail": "project_not_visible_for_account"})
     return await call_next(request)
 
-for router in [health_router, accounts_router, role_templates_router, projects_router, project_team_router, project_docs_router, kanban_dispatch_router, features_router, docs_router,
+for router in [health_router, accounts_router, role_templates_router, projects_router, project_team_router, project_provision_router, project_docs_router, kanban_dispatch_router, features_router, docs_router,
                cards_router, execution_router, workspace_router, chat_router, terminal_router,
                github_router, cron_router, models_router, agents_router,
                audit_router, auth_router, artifacts_router,

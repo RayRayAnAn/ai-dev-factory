@@ -10,6 +10,7 @@ import type {
   GitResult,
   Project,
   ProjectDocsTreeResponse,
+  ProjectProvisionResponse,
   ProjectTeamResponse,
   WorkspaceListing,
 } from '../types.ts';
@@ -36,6 +37,8 @@ const docsTree = ref<ProjectDocsTreeResponse | null>(null);
 const bootstrapMessage = ref('');
 const docsLoading = ref(false);
 const teamLoading = ref(false);
+const provisionLoading = ref(false);
+const provisioningMessage = ref('');
 const dispatchLoadingId = ref<number | null>(null);
 const message = ref('');
 const loadingFiles = ref(false);
@@ -148,6 +151,26 @@ async function createTeam() {
     message.value = `创建项目团队失败：${(err as Error).message}`;
   } finally {
     teamLoading.value = false;
+  }
+}
+
+async function provisionProfiles() {
+  if (!team.value?.member_count) return;
+  provisionLoading.value = true;
+  provisioningMessage.value = '真实创建 Hermes profiles 中…';
+  try {
+    const body = await fetchJson<ProjectProvisionResponse>(`/api/projects/${projectId.value}/provision-profiles`, {
+      method: 'POST',
+    });
+    const unconfigured = body.records.filter((record) => record.mcp_state === 'mcp_unconfigured').length;
+    provisioningMessage.value =
+      `已provision ${body.counts.created}/${body.counts.agents} profiles · existing=${body.counts.existing}` +
+      ` · MCP unconfigured=${unconfigured} · 项目任务spawn=${body.spawn_supported_for_project_tasks}`;
+    await loadTeam();
+  } catch (err) {
+    provisioningMessage.value = `Provision失败：${(err as Error).message}（未伪造profile）`;
+  } finally {
+    provisionLoading.value = false;
   }
 }
 
@@ -365,16 +388,20 @@ function fileSize(bytes: number) {
 
   <template v-if="tab === 'team'">
     <article class="card">
-      <header class="card-head"><h3>项目 Agent 团队</h3><span class="pill-badge status-dot" :class="team?.member_count ? 'badge-ok' : 'badge-warn'">{{ team?.member_count ?? 0 }}人 · P2 registry</span></header>
+      <header class="card-head"><h3>项目 Agent 团队</h3><span class="pill-badge status-dot" :class="team?.member_count ? 'badge-ok' : 'badge-warn'">{{ team?.member_count ?? 0 }}人 · P2 registry/profiles</span></header>
       <p class="muted">角色：commander(leader)/dev-ray/product-manager/dev-master/test-master/code-reviewer/ci-runner；leader只登记协调，不自动 unblock H1/H2/T7。</p>
       <template v-if="team?.member_count">
         <ul class="list-stack">
           <li v-for="member in team.members" :key="`m-${member.id}`" class="list-row">
             <strong>{{ member.code }}{{ member.leader_flag ? ' · LEADER' : '' }}</strong>
-            <span class="muted">{{ member.role_code ?? '—' }} · {{ member.status }}</span>
+            <span class="muted">{{ member.role_code ?? '—' }} · {{ member.status }} · profile={{ member.hermes_profile ?? '未provision' }}</span>
           </li>
         </ul>
         <p class="muted">{{ team.reason }} · spawn_supported={{ team.spawn_supported }}</p>
+        <button class="btn btn-primary" type="button" :disabled="provisionLoading || teamLoading" @click="provisionProfiles">
+          {{ provisionLoading ? 'Provision中…' : '真实创建 Hermes Profiles（skills/MCP/manifest）' }}
+        </button>
+        <p class="muted">{{ provisioningMessage || '尚未provision；创建profile只证明configured，不伪造项目任务spawn' }}</p>
       </template>
       <template v-else>
         <ul v-if="templates?.templates.length" class="list-stack">

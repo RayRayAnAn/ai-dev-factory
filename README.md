@@ -117,17 +117,17 @@ make verify-all
 
 ## GitHub hosted CI (v0.13)
 
-- Private repo created: `RayRayAnAn/ai-dev-factory` (private=true, default_branch=main), push over HTTPS with PAT askpass (token never stored in remote/config/logs); `origin` names only.
+- Repo `RayRayAnAn/ai-dev-factory`: created private, then owner transitioned public (API verified `private=false visibility=public`) after secret-scan green; default_branch main, push HTTPS PAT askpass (token not in remote/logs); `origin` names only.
 - Hosted Actions green evidence: run id `51110354472`, head SHA `b6b95bb`, conclusion=success; jobs all success: backend-tests (pytest + coverage gate 84.31%≥80), frontend-build, docs-build, secret-scan (pinned gitleaks 8.30.1 binary; licensed action removed). Later pushes also green: v0.14 run `51114849316` sha 450705c; v0.15 run `51199819511` sha ca33eb6; v0.16 run `51203006866` sha cf1ab0e; v0.17 run `51204563367` sha ae7ca08; v0.18 run `51207144215` sha 2626def; v0.19 run `51209013273` sha 6b6507d (4/4 jobs success each).
 - First hosted run `51109441922` on `426b2d9` failed backend-tests because repo-readiness test assumed no remote; fixed in `b6b95bb` and re-run green.
-- Branch ruleset application blocked honestly: `POST /repos/RayRayAnAn/ai-dev-factory/rulesets` → HTTP403 `Upgrade to GitHub Pro or make this repository public` (GitHub Free private repo cannot use rulesets/protected branches). No fabricated PR required-check enforcement; `.github/rulesets/main-protection.json` remains repo skeleton only.
+- Branch ruleset applied live after public transition: `POST /rulesets` HTTP201 id `30278549`, enforcement active, bypass_actors none (`current_user_can_bypass=never`); rules deletion/non_fast_forward/pull_request(review_count0, thread-resolution)/required_status_checks(strict 4 contexts backend-tests/frontend-build/docs-build/secret-scan). Direct push probe to main real rejected: `push declined due to repository rule violations` + `4 of 4 required status checks are expected`; probe commit reset locally. No fabricated PR gate.
 - SSH key upload via `/user/keys` → HTTP404 (PAT scope lacks public-key admin); SSH443 remote remains pending, staging push used HTTPS because github.com:443 was reachable.
 
 ## Scope boundaries
 
 - SQLite MVP is wired; PostgreSQL production path (Compose profile + psycopg) and Alembic are verified live in staging v0.11, but hosted/production deploy is not claimed.
 - Bearer token gate + audit trail wired v0.14; project member RBAC registry (admin/approver/dev/viewer) + gate/review/doc approval enforcement v0.18; Chat/Terminal per-member role matrix not enforced (token gate + read-only terminal allowlist only); Vault Fernet env-backed ciphertext registry v0.18, no external KMS/Vault server.
-- GitHub repo now created/pushed privately (`RayRayAnAn/ai-dev-factory`, head `6b6507d`); hosted Actions latest green run `51209013273` with 4/4 jobs success. Ruleset/protected-branch application blocked by GitHub Free private plan (403) — no PR gate claim.
+- GitHub repo now public (`RayRayAnAn/ai-dev-factory`, API `private=false visibility=public`; head `90986f6`); hosted Actions latest green run `51209366059` 4/4 success. Ruleset id `30278549` active bypass never; direct push to main real-rejected rule violations (4/4 required checks expected) — PR gate enforced. Public code/docs only after secret-scan green; no secrets in repo.
 - GitHub webhook HMAC/dedup verified locally with dummy secret; live `GITHUB_WEBHOOK_SECRET` absent → 503 honest, no fabricated delivery. Remote repo now exists but ruleset not applied (plan blocker).
 - GitHub repo readiness verified live: ci.yml parsed 4 jobs backend-tests/docs-build/frontend-build/secret-scan; ruleset required checks match=true; remote names=["origin"] (private repo pushed); latest head=6b6507d; hosted Actions green run 51209013273 (4/4 jobs success); `actions_green=false` in app until runtime API integration, never fake green; ruleset remote application blocked by Free private plan.
 - Git-backed Cron plan verified live: `.cronjobs.yaml` parsed 2 jobs; runner_enabled=false, no local scheduler claim.

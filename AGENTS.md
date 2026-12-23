@@ -2,7 +2,7 @@
 
 ## Stack
 - Backend: Python 3.11 (`uv` venv), FastAPI + SQLModel, SQLite MVP; PostgreSQL production path verified v0.11 via Compose `postgres` profile + psycopg; app runtime selects backend from `APP_DATABASE_URL`.
-- Alembic v0.16: baseline `aa58084e4176` + `f221cccfe7c3` (auditlog) + `bbb13f190843` (taskartifact/featurehistory/docversion/docapproval, feature reviewed_by/review_at) + `15ffc97a2458` (notificationsub/jobqueue); SQLite/PostgreSQL upgrade head verified 18 public tables incl alembic_version; downgrade base leaves alembic_version only. Do not claim hosted/production deploy green until real evidence.
+- Alembic v0.17: baseline `aa58084e4176` + `f221cccfe7c3` (auditlog) + `bbb13f190843` (taskartifact/featurehistory/docversion/docapproval, feature reviewed_by/review_at) + `15ffc97a2458` (notificationsub/jobqueue) + `0b54f7421feb` (agentprofile gateway_port/api_key_env); SQLite/PostgreSQL upgrade head verified 18 public tables incl alembic_version; downgrade base leaves alembic_version only. Do not claim hosted/production deploy green until real evidence.
 - Tests always use the SQLite fixture DB (`APP_DATABASE_URL` cleared in conftest); PostgreSQL integration test creates/drops its own throwaway DB (`make test-pg`).
 - Frontend: Vue 3 + TypeScript + Vite 7 + TailwindCSS 3, Vue Router hash history, Pinia. Base `/ui/`.
 - Docs: VitePress 1.6, base `/docs-site/`, lifecycle stages `00–08`.
@@ -41,6 +41,8 @@ make e2e-docs    # Playwright WebKit docs site 375/768
 - Doc gate v0.15: publish requires an approved `docapproval` for the current doc.version else 409 doc_approval_required; publish increments version and writes `docversion` snapshot with approver; rejected approval does not unlock.
 - Notifications v0.16: subscription registry only (`delivery_enabled=false`); owner_profile default None per named adapter rule; never claim Feishu/Kanban delivery.
 - Job queue v0.16: status queued/cancelled via API but `runner_enabled=false`; retry only from failed/cancelled, increments count resets queued; never fabricate execution/done.
+- Agent gateway v0.17: port registry 18000–18999 + api_key_env name only; spawn_supported=false (Hermes HERMES_HOME pin/adapter unverified); conflict→409, stop clears config only.
+- Backup/restore v0.17: `make backup` SQLite sqlite3 .backup / PG docker pg_dump gzip; `make restore-check FILE=` verifies integrity/tables/version, PG into throwaway DB then drops; backups mode700 gitignored.
 - Mobile baseline: 375/390 bottom tabs, 768+ sidebar; no horizontal overflow and controls ≥44px.
 - Docker/Colima sandbox: task worktree bind source must be VM-visible under host-mounted `$HOME`; host `/tmp` is guest tmp.
 - Compose plugin: Docker CLI needs `~/.docker/cli-plugins/docker-compose`; brew caveat `cliPluginsExtraDirs` did not work on Docker 29.5.

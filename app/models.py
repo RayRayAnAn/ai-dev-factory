@@ -114,6 +114,8 @@ class AgentProfile(SQLModel, table=True):
     skills_json: str = "[]"
     tools_json: str = "[]"
     hermes_profile: Optional[str] = None
+    gateway_port: Optional[int] = Field(default=None, index=True)  # staging config registry only; no live spawn claim
+    api_key_env: Optional[str] = None  # env var name only; secret value never stored (Vault pending)
     status: str = "unlinked"  # unlinked/configured/running unavailable unless verified
     created_at: datetime = Field(default_factory=utcnow)
 
@@ -172,6 +174,11 @@ class ModelProfileUpdate(SQLModel):
     precision: Optional[str] = None
     api_key_env: Optional[str] = None
     enabled: Optional[bool] = None
+
+
+class AgentGatewayStart(SQLModel):
+    port: Optional[int] = None
+    api_key_env: Optional[str] = None
 
 
 class AgentProfileCreate(SQLModel):

@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import json
+import os
 from typing import Any
 
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
-from app.models import AgentProfile, AgentProfileCreate, engine
+from app.models import AgentGatewayStart, AgentProfile, AgentProfileCreate, engine
 from fastapi import APIRouter
 
 router = APIRouter(prefix="/api/agents", tags=["agents"])
@@ -144,3 +145,88 @@ def create_agent(payload: AgentProfileCreate):
                 content={"code": "agent_code_duplicate", "detail": "AgentProfile code 已存在。"},
             )
     return JSONResponse(status_code=201, content={"status": "created", "item": serialize_agent(record)})
+
+
+@router.get("/gateway/config")
+def gateway_config():
+    return {
+        "status": "ok",
+        "spawn_supported": False,
+        "reason": "Hermes gateway 进程 spawn adapter 未接入；HERMES_HOME=profile pin/board DB 未验证前不伪造 running。",
+        "port_range": [18000, 18999],
+    }
+
+
+@router.get("/{agent_id}/gateway")
+def gateway_status(agent_id: int):
+    with Session(engine, expire_on_commit=False) as session:
+        profile = session.get(AgentProfile, agent_id)
+    if profile is None:
+        return JSONResponse(status_code=404, content={"code": "agent_not_found"})
+    api_key_env = profile.api_key_env or ""
+    return {
+        "status": "ok",
+        "agent_id": profile.id,
+        "code": profile.code,
+        "run_status": profile.status,
+        "gateway_port": profile.gateway_port,
+        "api_key_env": api_key_env or None,
+        "api_key_env_set": bool(api_key_env and os.environ.get(api_key_env)),
+        "spawn_supported": False,
+    }
+
+
+@router.post("/{agent_id}/gateway/start")
+def gateway_start(agent_id: int, payload: AgentGatewayStart):
+    port = payload.port or 18000
+    if not (18000 <= int(port) <= 18999):
+        return JSONResponse(status_code=422, content={"code": "gateway_port_out_of_range"})
+    with Session(engine, expire_on_commit=False) as session:
+        profile = session.get(AgentProfile, agent_id)
+        if profile is None:
+            return JSONResponse(status_code=404, content={"code": "agent_not_found"})
+        conflict = session.exec(
+            select(AgentProfile).where(
+                AgentProfile.gateway_port == int(port),
+                AgentProfile.id != agent_id,
+            )
+        ).first()
+        if conflict is not None:
+            return JSONResponse(
+                status_code=409,
+                content={"code": "gateway_port_conflict", "detail": f"端口 {port} 已被 agent {conflict.code} 登记。"},
+            )
+        profile.gateway_port = int(port)
+        api_key_env = (payload.api_key_env or "").strip() or None
+        profile.api_key_env = api_key_env
+        session.add(profile)
+        session.commit()
+    return {
+        "status": "configured_not_started",
+        "agent_id": agent_id,
+        "gateway_port": int(port),
+        "api_key_env": api_key_env or None,
+        "spawn_supported": False,
+        "reason": "gateway spawn adapter 未接入；仅登记端口/密钥env名，不伪造 running。",
+    }
+
+
+@router.post("/{agent_id}/gateway/stop")
+def gateway_stop(agent_id: int):
+    with Session(engine, expire_on_commit=False) as session:
+        profile = session.get(AgentProfile, agent_id)
+        if profile is None:
+            return JSONResponse(status_code=404, content={"code": "agent_not_found"})
+        if profile.gateway_port is None:
+            return JSONResponse(status_code=409, content={"code": "gateway_not_configured"})
+        stopped_port = profile.gateway_port
+        profile.gateway_port = None
+        session.add(profile)
+        session.commit()
+    return {
+        "status": "config_cleared_not_stopped",
+        "agent_id": agent_id,
+        "gateway_port": stopped_port,
+        "spawn_supported": False,
+        "reason": "无 live gateway 进程可停止；仅清除端口登记。",
+    }

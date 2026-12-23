@@ -14,7 +14,7 @@ import pytest
 from sqlalchemy.engine.url import make_url
 
 ROOT = Path(__file__).resolve().parents[1]
-HEAD_REVISION = "15ffc97a2458"
+HEAD_REVISION = "0b54f7421feb"
 PG_URL_RAW = (
     os.getenv("AI_DEV_PG_TEST_URL") or os.getenv("APP_DATABASE_URL") or ""
 ).strip()

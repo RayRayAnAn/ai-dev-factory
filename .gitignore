@@ -8,6 +8,8 @@ __pycache__/
 .env
 *.pem
 *.key
+.backups/
+*.dump.gz
 
 frontend/dist/
 docs-site/.vitepress/cache/

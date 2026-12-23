@@ -3,7 +3,7 @@ export PATH := $(NODE_BIN_DIR):$(PATH)
 TASK_WORKTREE ?= ./sandbox-worktree
 export TASK_WORKTREE := $(TASK_WORKTREE)
 
-.PHONY: dev test test-pg migrate pg-up pg-migrate build-web build-docs e2e-ui e2e-docs e2e-execution verify-all compose-api sandbox-smoke clean
+.PHONY: dev test test-pg migrate pg-up pg-migrate build-web build-docs e2e-ui e2e-docs e2e-execution verify-all compose-api sandbox-smoke backup restore-check clean
 
 dev:
 	APP_HOST=0.0.0.0 APP_PORT=8089 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8089 --reload
@@ -52,6 +52,12 @@ compose-api:
 sandbox-smoke:
 	docker compose --profile sandbox build worker-runner
 	docker compose --profile sandbox run --rm worker-runner
+
+backup:
+	bash scripts/backup_db.sh
+
+restore-check:
+	bash scripts/restore_check.sh "$(FILE)"
 
 clean:
 	rm -f .data/app.db

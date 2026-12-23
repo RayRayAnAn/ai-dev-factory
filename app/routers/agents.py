@@ -56,6 +56,13 @@ AGENT_ROLE_TEMPLATES: list[dict[str, Any]] = [
         "skills": ["ci-gating", "pipeline-verification"],
         "tools": ["github-checks"],
     },
+    {
+        "code": "commander",
+        "name": "流程监管/项目Leader",
+        "role_description": "协调团队、H1/H2闸门、任务派发与看板监控；不直接写代码",
+        "skills": ["flow-supervision", "quality-gate"],
+        "tools": ["kanban-orchestrate"],
+    },
 ]
 
 
@@ -83,6 +90,9 @@ def serialize_agent(profile: AgentProfile) -> dict:
         "name": profile.name,
         "role_description": profile.role_description,
         "template_code": profile.template_code,
+        "project_id": getattr(profile, "project_id", None),
+        "leader_flag": bool(getattr(profile, "leader_flag", False)),
+        "role_code": getattr(profile, "role_code", None),
         "model_profile_id": profile.model_profile_id,
         "skills": skills if isinstance(skills, list) else [],
         "tools": tools if isinstance(tools, list) else [],
@@ -131,6 +141,9 @@ def create_agent(payload: AgentProfileCreate):
             name=name,
             role_description=role_description,
             template_code=payload.template_code,
+            project_id=payload.project_id,
+            leader_flag=payload.leader_flag,
+            role_code=payload.role_code or payload.template_code,
             model_profile_id=payload.model_profile_id,
             skills_json=skills_json or "[]",
             tools_json=tools_json or "[]",

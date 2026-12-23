@@ -85,6 +85,47 @@ async function updateStatus(feature: Feature, event: Event) {
   }
 }
 
+const reviewers = reactive<Record<number, string>>({});
+const reviewingId = ref<number | null>(null);
+const dispatchLoadingId = ref<number | null>(null);
+
+async function reviewFeature(feature: Feature) {
+  const reviewer = (reviewers[feature.id] ?? '').trim();
+  if (!reviewer) {
+    store.notify('评审必须填写实名确认者；拒绝匿名。', 'error');
+    return;
+  }
+  reviewingId.value = feature.id;
+  try {
+    const response = await fetchJson<{ status: string; feature: Feature }>(`/api/features/${feature.id}/review`, {
+      method: 'POST',
+      body: JSON.stringify({ reviewer_name: reviewer }),
+    });
+    store.notify(`「${feature.title}」评审通过（${response.feature.reviewed_by}）→ ${response.feature.status}`, 'success');
+    await store.loadFeatures();
+  } catch (err) {
+    const message = err instanceof ApiError ? err.message : String(err);
+    store.notify(`评审失败：${message}`, 'error');
+  } finally {
+    reviewingId.value = null;
+  }
+}
+
+async function requestDispatch(feature: Feature) {
+  dispatchLoadingId.value = feature.id;
+  try {
+    const response = await fetchJson<{ status: string; dispatch?: { state: string } }>(`/api/features/${feature.id}/dispatch`, {
+      method: 'POST',
+    });
+    store.notify(`派发请求已登记 · 实际状态 ${response.dispatch?.state ?? response.status}（不伪造 Kanban）`, 'success');
+  } catch (err) {
+    const message = err instanceof ApiError ? err.message : String(err);
+    store.notify(`派发登记失败：${message}`, 'error');
+  } finally {
+    dispatchLoadingId.value = null;
+  }
+}
+
 async function generatePlan(feature: Feature) {
   if (planLoadingId.value !== null) return;
   planLoadingId.value = feature.id;
@@ -232,6 +273,30 @@ function tone(feature: Feature) {
           {{ planLoadingId === feature.id ? '生成计划中…' : '生成六角色任务计划（不派发）' }}
         </button>
       </footer>
+
+      <div v-if="feature.status === '待审查' || feature.status === '待派发'" class="filter-row">
+        <label class="field"><span>评审人 *</span>
+          <input v-model="reviewers[feature.id]" placeholder="实名，如 product-manager" />
+        </label>
+        <button
+          v-if="feature.status === '待审查'"
+          class="btn btn-ghost"
+          type="button"
+          :disabled="reviewingId === feature.id || !(reviewers[feature.id] ?? '').trim()"
+          @click="reviewFeature(feature)"
+        >
+          {{ reviewingId === feature.id ? '评审记录中…' : '评审通过 → 待派发' }}
+        </button>
+        <button
+          v-else
+          class="btn btn-ghost"
+          type="button"
+          :disabled="dispatchLoadingId === feature.id"
+          @click="requestDispatch(feature)"
+        >
+          {{ dispatchLoadingId === feature.id ? '登记中…' : '登记派发请求（不真派）' }}
+        </button>
+      </div>
 
       <div v-if="planResults[feature.id]" class="plan-preview">
         <header class="plan-head">

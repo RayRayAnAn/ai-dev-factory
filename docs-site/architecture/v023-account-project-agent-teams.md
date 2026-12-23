@@ -1,0 +1,243 @@
+# v0.23 账号-项目-Agent团队平台：详细实现方案
+
+结论：把现有 v0.21 控制面扩成 **账号隔离的多项目 IDE + Hermes Profiles/Kanban Agent团队**。Hermes 仍是真调度/执行层；App 只做账号、项目壳、Chat桥、文档/Git/上传和 Kanban状态投影。不另造 Agent runtime。
+
+## 1. 总原则（结合更好做法）
+
+| 决策 | 理由 |
+|---|---|
+| App账号是**产品账号**，不是macOS用户；全部Hermes profile在同一个 `~/.hermes/profiles/{namespace}` 下 | 一台Mac Studio、一套模型/工具；避免每账号OS权限工程 |
+| 一个项目 = **一条Hermes board + 一组namespace profile** | 任务/agent隔离，动态委派链可直接用Kanban truth |
+| 每项目**一个leader(commander)**，成员profile按role模板创建 | 你要求的4角色+leader；单leader防冲突 |
+| **不为每个worker建Feishu bot/gateway** | 同APP_ID/SECRET双gateway会抢websocket；worker由Kanban dispatcher spawn |
+| App**不复制Hermes会话正文**，只存Chat记录/附件引用 | Hermes session仍是Agent上下文truth |
+| 角色模板**版本化**；修改只影响新agent，已有agent需显式“同步” | 避免改模板静默重启所有worker |
+| workspace限定 `projects/{account}/{slug}` safe-root | 防删任意用户目录；项目删除可控 |
+| 项目删除**硬删但先确认**：停调度→删cards/board/profiles/files→DB级联 | 满足“整项目删掉”，同时不误伤default/allcontrol |
+
+## 2. 端到端架构
+
+```
+Vue3 H5 UI (login/register → project cards → Project IDE tabs)
+        │ HttpOnly session cookie + owner-scope API
+FastAPI 单体（业务DB/Alembic + Agent编排层）
+   ├ AccountAuth / OwnerScope
+   ├ RoleTemplateRegistry
+   ├ ProjectProvisioner (workspace+git clone/init+docs bootstrap)
+   ├ HermesProfileProvisioner (create profile, model config, SOUL, skills, MCP)
+   ├ LeaderChatBridge (hermes CLI cwd=workspace; uploads/doc/code context)
+   ├ KanbanDispatchSupervisor (dispatch ticks per project board; max concurrency)
+   └ BoardStatePoller (tasks/runs/comments → AgentTaskAssignment/DelegationChain)
+        │
+Hermes Profiles + Kanban board（真调度/gate/human-comment）
+Project workspace: code tree, docs/00–08+uploads/, .git remote
+GitHub repo（push/pull记录；SSH443或askpass）
+```
+
+## 3. 账号与登录
+
+- `POST /api/auth/register`: username、password、nickname必填；email/phone可选(null)；用户名唯一。
+- 密码Argon2id（argon2-cffi）；不存明文。nickname显示用；email/phone仅联系字段，不做验证。
+- `POST /api/auth/login`: 校验后发 **HttpOnly SameSite=Lax session cookie**；`usersession`存随机session_id哈希/account/expires(7d)。
+- `GET /api/auth/me`; `POST /api/auth/logout`撤销session。
+- 所有 `/api/projects*`, chat/docs/git/team/uploads必须 owner_account_id=当前账号；跨账号404，不泄露存在性。
+- UI `/login`, `/register`；登录后首页=该账号项目卡片列表。
+- 局域网先用cookie；公网/HTTPS后再加Secure/RBAC。LAN terminal WS同源也带cookie。
+- 迁移：当前`APP_AUTH_MODE=none/token`保留测试兼容；正式账号模式 `APP_AUTH_MODE=account`，token不再作为主路径。
+
+## 4. 项目创建与Git仓库
+
+表单：name(必填)、描述、**github repo URL**(owner/name或https/ssh)、默认分支。
+后端：
+1. 生成内部slug `a{account_id}p{n}`；Hermes board slug=`adf-a{id}-p{n}`（lowercase）。
+2. workspace= `/Users/rayray/projects/{account_slug}/{project_slug}`，mkdir safe-root；拒绝外部任意绝对路径。
+3. repo_url校验 owner/name（GitHub API `/repos/{owner}/{repo}` direct）；不存在→`github_repo_unavailable`，不伪造。
+4. 新空workspace：`git init` + remote origin(credential-free URL)；已有远端且用户选择clone→ `git clone {repo_url} workspace`。
+5. docs bootstrap：38模板 → `docs/00立项…08经验总结`；DB Document registry初始为空，不伪造审批。
+6. Hermes项目壳：`hermes kanban boards create {slug} --name "{显示名}"`；`hermes project create "{显示名}" {workspace} --board {slug}`；DB存`hermes_project_slug/board_slug`。
+7. 项目卡片返回 owner账号、agents数、docs数、git record count、最后活动。
+
+Git记录（见§10）：project字段`repo_url`, `repo_owner/repo_name`, default_branch; 创建后做一次fetch记录(真实)或 honest `git_unavailable`。
+
+## 5. 角色模板（RoleTemplate）
+
+- 系统默认种子(owner_account_id=NULL)：`commander` leader、`requirements`需求、`architecture`架构、`dev-master`开发、`test-master`测试；可选 `code-reviewer`, `ci-runner`。
+- 账号可克隆/新增自定义模板：字段 code, name, role_description, `skills_json`, `mcp_servers_json`, `toolsets_json`, version(每次编辑+1)。
+- skills_json形如`[{"name":"requirements-analysis","path":"skills/req/SKILL.md"}]`；mcp_json形如`[{"name":"local-doc-search","transport":"stdio/http","command_or_url":...,"env_keys":["DOC_INDEX_KEY"]}]`（只存env变量名，不存secret值）。
+- 模板卡片展示：名称/role/skills/MCP/version/**agents_using_count**（该账号下agentprofile.template_id计数）；点击详情列出skills、MCP、用此模板的agents。
+- 编辑：仅owner可改；校验skill/mcp schema、mcp timeout≤120s/spend guard；不允许`*` CORS/明文secret。
+- 已有agent不静默变更；UI按钮“同步选中agents”→重新写profile skills/MCP+审计，只影响显式选中者。
+
+## 6. Agent团队创建（Hermes profile真建）
+
+流程：项目已建→选4角色模板+commander→创建profiles→登记roster。
+命名：`a{account}p{project}{role}`（profile_name只接受小写字母数字，不含连字符；例`a01p05devmaster`）。显示名另存中文。
+后端Provisioner步骤（命令已验证）：
+```bash
+HERMES=/opt/hermes-tools/hermes-agent/bin/hermes
+# 1) empty profile，不clone allcontrol（避免Feishu .env/SOUL污染）
+$HERMES profile create a01p05devmaster --no-alias \
+  --description "开发角色：实现代码/worktree/自编译连通"
+# 2) 仅复制model块配置（model.default/base_url/api_key/context_length）到该profile config.yaml，chmod600；.env留空
+# 3) SOUL.md写角色身份（“你是该项目dev-master…”）；skills/写入模板SKILL.md+references
+# 4) MCP: HERMES_HOME=<profile_dir> hermes mcp add <name> ...；或config.yaml mcp_servers段（env_keys引用）
+# 5) 验证：hermes profile show <name> → Model/Skills/.env正确；无gateway
+```
+- `agentprofile`登记：owner_account_id/project_id/template_code/role_code/hermes_profile/skills_snapshot_json/mcp_snapshot_json/status=`configured`（未spawn前绝不为running）。
+- 一个项目仅1个leader_flag=commander；API enforce single leader。
+- 团队默认：commander + requirements/architecture/dev-master/test-master；可增reviewer/ci。
+- **Worker不启gateway/Feishu bot**；只profile目录+skills/model。
+- 验证证据：真实`hermes profile show`每个worker model/skills；之后用demo card做spawn smoke后才把status升running。
+
+## 7. Leader Chat（项目内聊天）
+
+- `projectchatmessage`存user/assistant内容、attachment_ids、artifact_paths；`project.chat_session_name=adf-a{p}-leader-chat`。
+- `POST /api/projects/{id}/chat`: owner cookie+local host; payload prompt, attachment_ids, continue_session。
+- 后端在 `workspace_root` 调用leader profile CLI：
+```bash
+env HERMES_HOME=/Users/rayray/.hermes/profiles/<leader> \
+    HERMES_KANBAN_BOARD=<slug> HERMES_KANBAN_DB=<board.db> \
+    $HERMES -z "<prompt>"   # 或 --continue <leader-chat-session>
+```
+cwd=project workspace，timeout180s；list参数无shell注入。
+- prompt拼装：
+  - `你是项目leader…当前workspace…AGENTS.md/docs目录/代码摘要`
+  - docs tree+最近文档路径；附件绝对路径与抽取文本；
+  - `需要开发时用Kanban创建卡片给当前roster成员；返回真实artifact路径/SHA，不伪造`
+- 图片附件只给路径→leader调用`vision_analyze`；docx/pdf抽取文本（pypdf/pdftotext），失败如实。
+- 回答ANSI剥离后存DB；返回`status=agent_replied`, content, artifact_paths(若Agent真实报告)。CLI非SSE→UI spinner；后续gateway流可选。
+- 聊天中leader可 dispatch：Chat后App `BoardSync`读取该board新tasks（title/assignee/parent/idempotency）→写links+chain；没有新task就如实`no_new_tasks`。
+- 同一项目Chat串行队列，防两个leader同时改workspace；全局模型槽8→并发≤2。
+
+## 8. 上传附件/阶段文档
+
+- `POST /api/projects/{id}/uploads`: multipart；白名单 doc(.pdf/.docx/.md/.txt), image(.png/.jpg/.webp)；docs≤20MB/图≤10MB；拒`.env/*.key/.ssh/secrets`/traversal/symlink。
+- 路径 `workspace/uploads/{sha12}/{safe-name}`；DB`projectupload(kind,mime,size,sha256,rel_path,extracted_text?)`。
+- Chat按attachment_ids取路径+抽取文本；图片给vision path。
+- 阶段文档上传/下载：`POST /api/projects/{id}/docs/{stage}/files`；存 `docs/{stage}/{safe-name}`或uploads子目录；DB`docfile(stage,path,mime,sha,size)`。下载 `GET /api/projects/{id}/docs/files/{file_id}` safe-root+Content-Disposition；拒绝敏感文件。
+- Agent写文档：Agent真实返回docs/{stage}/{path}→App若路径合法则upsert Document/DocFile metadata(status=draft,owner=agent)；无返回不臆造。
+- UI Docs tab：每阶段tree，上传/下载按钮；Chat附件chips(name/size/sha12)。
+
+## 9. Kanban派发/反馈/动态委派链
+
+- board truth: Hermes tasks/task_links/task_runs/comments。App只投影。
+- Leader dispatch cards:
+```bash
+HERMES_KANBAN_BOARD=<slug> HERMES_KANBAN_DB=<board.db> \
+$HERMES kanban create "T1 需求" --assignee a01p05req \
+  --project <slug> --parent <prev-id> --idempotency-key a{p}-{role} \
+  --skill requirements-analysis --json
+```
+- App dispatch supervisor:
+```bash
+$HERMES kanban --board <slug> dispatch --dry-run   # 首验：列出spawn目标，不真跑
+$HERMES kanban --board <slug> dispatch --max 2 --json
+```
+每项目60s tick；真实spawn成功才`agent_status=running`，否则honest `spawn_failed/skipped_nonspawnable`.
+- 表：
+  - `agenttaskassignment`: project_id, task_link/hermes_task_id, agentprofile_id, assigned_by_leader_profile, status(todo/ready/running/review/blocked/done/failed), title, started_at/completed_at, artifacts_json, feedback_md.
+  - `delegationedge`: project_id, parent_assignment_id, child_assignment_id, role_order, created_at——动态委派链。
+  - `agentevent`: project/assignment, seq, event_type(spawned/progress/completed/blocked/reassigned), payload_json safe fields.
+  - `projectagentstate`: agentprofile_id, status(idle/working/blocked/done/failed), current_task_title, last_event_at。
+- Poller每15s：读named board SQLite `?mode=ro`；task status→state/assignment；runs/log/comments摘要只存safe字段，不暴露raw body/secrets。
+- Worker反馈：`kanban_complete(summary, artifacts)` comments即feedback truth；App把完成事件挂到assignment.feedback_md/artifacts。Leader digest可选：每批完成后用leader CLI总结并建议下一卡，不伪造。
+- UI：
+  - 项目卡片按钮“Agent状态”→modal/list：谁working、task标题、status、last event。
+  - 项目IDE“任务/链”tab：当前委派链树、parent-child、状态色；blocked=需要人。
+- 诚实：board空=`connected_empty`; spawn失败=blocked，不显示假“干活”。
+
+## 10. Git推送/拉取记录
+
+- `gitoperation`表：project_id, account_id, action(fetch/pull/commit/push/pr_create), branch, commit_sha, remote_head_before/after, pr_number/pr_url, status(success/failed/auth_failed/timeout), summary, created_at。
+- App endpoint `/api/projects/{id}/git/operations`: safe subprocess `[git,-C,workspace,...]`；remote URL只返回owner/name，不泄露token。
+- 认证：SSH443 remote（用户把`~/.ssh/aidevfactory_ed25519.pub`加GitHub后）或HTTPS askpass脚本mode600（PAT env，不落remote/log）。
+- UI Git tab：status/log/diff + **推送拉取记录列表**（action/time/commit/pr/result）；fetch/pull按钮；push走agent或后端授权命令。
+- 推送后记录真实remote head/PR handle；CI green由hosted Actions证据，`actions_green=false`直到4 checks全success。
+
+## 11. 团队增删改与链路变化
+
+- Add：校验role模板→Provisioner建profile→roster登记；下次leader dispatch按新roster。
+- Modify：更新skills/mcp snapshot，显式同步profile文件；运行中task不重启（当前worker继续），新任务生效。
+- Delete member：若有todo/ready未claim卡→leader reassign或block；running卡先等完成/超时；然后`hermes profile delete -y {name}`，链edge改reassign event。
+- 换leader：旧commander archive→新profile；单leader enforce，链记录reparent。
+- 每个变更写audit+agentevent；UI团队tab显示新增/删除按钮，任务链即时刷新（poll后）。
+
+## 12. 项目删除级联（危险操作，先确认）
+
+要求：typed project slug+owner cookie；UI二次确认“不可恢复，删代码/docs/profiles/board”。
+顺序：
+1. 停止该project dispatch supervisor + poller；active/running卡先`block/archive`或等超时。
+2. `hermes kanban boards rm {slug} --delete`（硬删board目录；默认archive可选）。
+3. `hermes project archive {slug}` → App DB删Hermes壳登记。
+4. 逐个 `hermes profile delete -y {a{p}{role}}`；**仅namespace匹配本项目**，绝不碰default/allcontrol。
+5. workspace safe-root `/Users/rayray/projects/{account}/{slug}`整树删除（代码/docs/uploads）；拒绝外部路径/符号链接。
+6. DB级联删：agentprofiles/tasklinks/assignments/edges/states/docs/files/uploads/gitoperations/chatmessages/project；写`audit project_delete_cascade`证据。
+- 失败中止：任一CLI失败→返回partial并保留DB行，不谎称全删；可重试。
+- 默认先archive board（recoverable）再files? 你明确要硬删→typed确认后`--delete`.
+
+## 13. UI信息架构
+
+- `/login`,`/register`; `/`=account project cards。
+- `/#/projects/:id` tabs: 总览·代码·文档·团队·任务(链)·Chat(leader)·Git(记录)·终端。
+- `/role-templates`: 模板卡片列表（skills/MCP/used count）；点击详情；编辑表单。
+- 项目卡片：name/repo/docs/agents/git last; button“Agent状态”modal；button delete(typed confirm).
+- 375/768 overflow0; screenshots; Vue Router props:true pitfall.
+
+## 14. API清单（关键）
+
+```
+POST /api/auth/register|login; GET me; POST logout
+GET/POST /api/projects (owner-scoped); PATCH/DELETE project(cascade)
+GET/POST /api/role-templates; PATCH template(version+1); GET template detail(+agents)
+POST /api/projects/{id}/team (from templates); PATCH/DELETE agent; GET team roster
+POST /api/projects/{id}/docs/bootstrap; POST docs/{stage}/files; GET/download file
+POST uploads; GET list
+POST /api/projects/{id}/chat; GET chat history
+GET /api/projects/{id}/agents-status|delegation-chain
+GET/POST git/operations (fetch/pull); POST push(authed)
+POST /api/projects/{id}/dispatch-tick? admin internal/owner
+```
+
+## 15. DB（Alembic v0.23+）
+
+- `account`, `usersession`
+- `roletemplate`(+owner_account,version)
+- Project增: owner_account_id, repo_url, hermes_project_slug
+- AgentProfile增: owner_account_id, template_version_snapshot_json? hermes_profile unique
+- `projectupload`,`docfile`,`projectchatmessage`
+- `gitoperation`,`agenttaskassignment`,`delegationedge`,`agentevent`,`projectagentstate`
+- 现有documents/features/tasklinks复用；FK显式应用层级联。
+
+## 16. 阶段/DoD
+
+| Phase | Deliverable | DoD真实证据 |
+|---|---|---|
+| A1账号(0.23) | register/login/session/owner scope UI | 2账号A/B：B访问A项目404；pytest+cookie curl |
+| A2角色模板(0.23b) | seed5默认+账号自定义/编辑；used count | 模板编辑version2；agents_using_count真实 |
+| B1项目壳(0.24) | create form+repo URL/workspace/docs bootstrap/project cards | git remote/init、docs38；owner卡片列表 |
+| B2团队profiles(0.24b) | 4+leader profile real provision; single leader | `hermes profile show` model/skills；不clone allcontrol |
+| C1 leader Chat(0.25a) | CLI bridge cwd workspace+history+uploads paths | 真实`hermes -z`回答；pdf抽取/image path |
+| C2 dispatch/链(0.25b) | board bind/dispatch smoke/poller tables/UI status modal | card running/done artifact；dry-run→real spawn证据 |
+| C3 docs上传下载+Git记录(0.25c) | 阶段files/upload/download; gitoperations UI | POST sha/file download；fetch记录真实 |
+| D1团队改动(0.26) | add/modify/delete reassign; chain updates | profile delete+event/reassign |
+| D2项目删除(0.26b) | typed confirm cascade board/profiles/files/DB | delete smoke：counts0、default/allcontrol仍在 |
+
+## 17. 护栏/风险
+
+- Hermes profile创建是系统级：仅App server OS账号有写权限；namespace校验，`.env`留空不复制Feishu token。
+- Dispatcher真实spawn尚未在allcontrol home多role smoke验证→**先dry-run+demo card，不把`spawn_supported=true`提前写在UI**。
+- Global model pool8 slots：每项目dispatch≤2，多项目活跃≤3；长prompt排队会慢。
+- 删除是破坏性：typed confirm+audit+partial honest；board先archive备选。
+- MCP server外部依赖可能失败：profile provision如实`mcp_unavailable`；skills local trusted。
+- Chat附件/文档路径safe-root，拒绝secrets/traversal/symlink；不嵌入base64大图。
+- Git token/SSH私钥不进DB/日志/remote URL；SSH443公钥未授权时honest pending。
+- 不复制Hermes会话正文；不伪造task_id/状态/Actions绿。
+
+## 18. 示例闭环
+
+A账号登录→建项目“电商后台”+GitHub URL→docs00–08落盘→选5角色模板建leader/req/arch/dev/test profiles→项目卡片进入IDE→Chat上传需求PDF+原型PNG，leader读文件/图并拆4卡派给成员→dispatcher spawn dev/test running→worker完成comments/artifact→Agent状态面板显示谁干了什么+委派链→阶段docs上传/下载、Git推送记录列表→团队增reviewer后下次链路变化→项目删除typed确认整树/board/profiles清空。
+
+## 19. 已验证现状复用
+
+- v0.20/v0.21已有：项目/workspace/docs/features六角色计划/H1H2/audit/RBAC/Vault/Alembic；`agentprofile.project_id/leader_flag/template_code/skills_json/hermes_profile`、`kanbantasklink`；真实Hermes board `ai-dev-factory`+project p_77840c12；`hermes -z`项目Chat桥实测可用；templates count7/spawn_supported=false诚实。
+- 本轮直接新增的是账号/模板真建profile/dispatch链/poller/删除级联；旧控制面不复刻。

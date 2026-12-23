@@ -8,9 +8,20 @@ export default defineConfig({
   themeConfig: {
     nav: [
       { text: '总览', link: '/' },
+      { text: '使用指南', link: '/guide/' },
+      { text: '架构方案', link: '/architecture/v021-project-ide' },
       { text: '生命周期', link: '/lifecycle/' },
     ],
     sidebar: {
+      '/architecture/': [
+        { text: 'v0.21 Project IDE 方案', link: '/architecture/v021-project-ide' },
+        { text: 'v0.22 项目Chat+上传+Git', link: '/architecture/v022-project-chat-uploads-git' },
+        { text: 'v0.23 账号+项目Agent团队', link: '/architecture/v023-account-project-agent-teams' },
+      ],
+      '/guide/': [
+        { text: '上手与功能地图', link: '/guide/' },
+        { text: '逐页点击开发 AI Dev Factory', link: '/guide/walkthrough' },
+      ],
       '/lifecycle/': [
         { text: '生命周期总览', link: '/lifecycle/' },
         {

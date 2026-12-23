@@ -10,6 +10,7 @@ export interface Project {
   id: number;
   name: string;
   slug: string;
+  owner_account_id?: number | null;
   workspace_root: string;
   repo_owner?: string | null;
   repo_name?: string | null;
@@ -206,6 +207,7 @@ export interface TeamAgent {
   model_profile_id?: number | null;
   skills: string[];
   tools: string[];
+  mcp_servers?: string[];
   hermes_profile?: string | null;
   status: string;
   created_at: string;
@@ -284,6 +286,53 @@ export interface FeaturePlanGateResponse {
   dispatch: DispatchState;
 }
 
+
+export interface Account {
+  id: number;
+  username: string;
+  nickname: string;
+  phone?: string | null;
+  email?: string | null;
+  created_at: string;
+}
+
+export interface AccountSessionResponse {
+  status: 'ok' | 'logged_in' | 'registered';
+  logged_in?: boolean;
+  account: Account;
+}
+
+export interface RoleTemplateItem {
+  id: number;
+  code: string;
+  name: string;
+  role_description: string;
+  skills: string[];
+  tools: string[];
+  mcp_servers: string[];
+  version: number;
+  agents_using_count: number;
+  updated_at: string;
+}
+
+export interface RoleTemplatesResponse {
+  status: 'ok';
+  count: number;
+  account_scoped: boolean;
+  items: RoleTemplateItem[];
+}
+
+export interface TemplateAgentItem extends TeamAgent {
+  project_name?: string | null;
+}
+
+export interface TemplateAgentsResponse {
+  status: 'ok';
+  code: string;
+  count: number;
+  account_scoped: boolean;
+  items: TemplateAgentItem[];
+}
 
 export interface GithubReadiness {
   status: 'repo_ready_not_pushed' | 'remote_configured_actions_unverified'

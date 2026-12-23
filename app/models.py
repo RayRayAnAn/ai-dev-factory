@@ -20,6 +20,7 @@ class Project(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str
     slug: str = Field(index=True, unique=True)
+    owner_account_id: Optional[int] = Field(default=None, index=True)  # product-account ownership; None=legacy LAN registry
     workspace_root: str
     repo_owner: Optional[str] = None
     repo_name: Optional[str] = None
@@ -116,6 +117,7 @@ class AgentProfile(SQLModel, table=True):
     model_profile_id: Optional[int] = Field(default=None, index=True)
     skills_json: str = "[]"
     tools_json: str = "[]"
+    mcp_json: str = "[]"
     hermes_profile: Optional[str] = None
     gateway_port: Optional[int] = Field(default=None, index=True)  # staging config registry only; no live spawn claim
     api_key_env: Optional[str] = None  # env var name only; secret value never stored (Vault pending)
@@ -206,12 +208,13 @@ class AgentProfileCreate(SQLModel):
     model_profile_id: Optional[int] = None
     skills_json: Optional[str] = None
     tools_json: Optional[str] = None
+    mcp_json: Optional[str] = None
 
 
 class ProjectCreate(SQLModel):
     name: str
     slug: str
-    workspace_root: str
+    workspace_root: Optional[str] = None  # account-owned project derives projects/<account>/<slug>
     repo_owner: Optional[str] = None
     repo_name: Optional[str] = None
     default_branch: str = "main"
@@ -397,6 +400,58 @@ class AuditLog(SQLModel, table=True):
     target_id: Optional[int] = None
     detail_json: str = ""
     created_at: datetime = Field(default_factory=utcnow, index=True)
+
+
+class Account(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    username: str = Field(index=True, unique=True)  # normalized lowercase product login identity
+    password_hash: str = ""  # PBKDF2-HMAC-SHA256 encoded string only; plaintext never stored
+    nickname: str = ""  # required at registration API layer
+    phone: Optional[str] = None  # optional
+    email: Optional[str] = None  # optional
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class AccountSession(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    account_id: int = Field(index=True)
+    token_hash: str = Field(index=True, unique=True)  # sha256(cookie token); raw bearer only client-side
+    expires_at: datetime = Field(index=True)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class AccountCreate(SQLModel):
+    username: str
+    password: str
+    nickname: str
+    phone: Optional[str] = None
+    email: Optional[str] = None
+
+
+class AccountLogin(SQLModel):
+    username: str
+    password: str
+
+
+class RoleTemplate(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    code: str = Field(index=True, unique=True)  # commander/dev-ray/product-manager/dev-master/test-master/code-reviewer/ci-runner
+    name: str
+    role_description: str = ""
+    skills_json: str = "[]"
+    tools_json: str = "[]"
+    mcp_json: str = "[]"  # desired MCP names; provisioning actual server is explicit later
+    version: int = 1
+    updated_at: datetime = Field(default_factory=utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class RoleTemplateUpdate(SQLModel):
+    name: Optional[str] = None
+    role_description: Optional[str] = None
+    skills: Optional[list[str]] = None
+    tools: Optional[list[str]] = None
+    mcp_servers: Optional[list[str]] = None
 
 
 def init_db() -> None:

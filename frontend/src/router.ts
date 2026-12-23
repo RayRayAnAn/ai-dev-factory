@@ -7,6 +7,8 @@ import FeaturesView from './views/FeaturesView.vue';
 import BoardView from './views/BoardView.vue';
 import ExecutionView from './views/ExecutionView.vue';
 import AgentsView from './views/AgentsView.vue';
+import AccountView from './views/AccountView.vue';
+import RoleTemplatesView from './views/RoleTemplatesView.vue';
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -20,6 +22,8 @@ const router = createRouter({
     { path: '/board', component: BoardView, meta: { label: '看板' } },
     { path: '/execution', component: ExecutionView, meta: { label: '执行' } },
     { path: '/agents', component: AgentsView, meta: { label: '智能体' } },
+    { path: '/login', component: AccountView, meta: { label: '账号登录' } },
+    { path: '/role-templates', component: RoleTemplatesView, meta: { label: '角色模板' } },
   ],
 });
 

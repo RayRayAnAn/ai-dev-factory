@@ -1,29 +1,38 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from sqlmodel import Session, select
 
 from app.audit import record_audit
 
 from app.db import get_session
-from app.models import DOC_STAGES, DOC_STATUSES, DocApproval, DocApproveCreate, Document, DocumentCreate, DocumentStatusUpdate, DocumentUpdate, DocVersion, Project
+from app.accounts import can_access_project, visible_project_ids
+from app.models import DOC_STAGES, DOC_STATUSES
+from app.models import DocApproval
+from app.models import DocApproveCreate
+from app.models import Document, DocumentCreate
+from app.models import DocumentStatusUpdate
+from app.models import DocumentUpdate
+from app.models import DocVersion
+from app.models import Project
 
 router = APIRouter(prefix="/api/docs", tags=["docs"])
 
 
 @router.get("")
-def list_documents(project_id: int | None = None, session: Session = Depends(get_session)):
-    statement = select(Document).order_by(Document.id)
-    if project_id is not None:
-        statement = statement.where(Document.project_id == project_id)
+def list_documents(project_id: int | None = None, request: Request = ..., session: Session = Depends(get_session)):
+    visible_ids = visible_project_ids(request, session)
+    if project_id is not None and int(project_id) not in visible_ids:
+        raise HTTPException(status_code=404, detail="项目不存在或不属于当前账号")
+    statement = select(Document).where(Document.project_id.in_(visible_ids)).order_by(Document.id)
     return session.exec(statement).all()
 
 
 @router.post("", status_code=201)
-def create_document(payload: DocumentCreate, session: Session = Depends(get_session)):
+def create_document(payload: DocumentCreate, request: Request = ..., session: Session = Depends(get_session)):
     project = session.get(Project, payload.project_id)
-    if project is None or project.deleted:
+    if not can_access_project(request, project):
         raise HTTPException(status_code=404, detail="项目不存在")
     if payload.stage not in DOC_STAGES:
         raise HTTPException(status_code=400, detail="文档阶段必须是00-08")

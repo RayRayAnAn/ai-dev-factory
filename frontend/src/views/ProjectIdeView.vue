@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import ChatPane from '../components/ChatPane.vue';
+import ProjectChatPane from '../components/ProjectChatPane.vue';
 import TerminalDrawer from '../components/TerminalDrawer.vue';
 import { fetchJson } from '../api.ts';
 import type {
@@ -445,7 +445,7 @@ function fileSize(bytes: number) {
     </section>
   </template>
 
-  <ChatPane v-if="tab === 'chat'" />
+  <ProjectChatPane v-if="tab === 'chat'" :project-id="projectId" />
   <TerminalDrawer v-if="tab === 'terminal'" :project-id="projectId" />
 
   <template v-if="tab === 'git'">
@@ -467,5 +467,5 @@ function fileSize(bytes: number) {
     </article>
   </template>
 
-  <footer class="card-foot">Prototype v0.21：P1编辑器save/P2团队leader/P3 docs落盘已接；dispatch真卡与Chat-to-action在后续，不伪造任务。</footer>
+  <footer class="card-foot">v0.24-C1：Leader Chat CLI桥+uploads/safe-root/PDF抽取已接；C2真dispatch与C3 Git记录后续，不伪造task_id/running。</footer>
 </template>

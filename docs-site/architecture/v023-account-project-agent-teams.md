@@ -265,3 +265,15 @@ A账号登录→建项目“电商后台”+GitHub URL→docs00–08落盘→选
 - **Kanban worker smoke**：真实profile `v23smokecmdr` chat回答角色身份；board `v23smokedemo` task `t_dcd34816` ready→spawn PID74719 run1 **37s** → done summary `SMOKE_OK: v23smokecmdr real spawn`；worker session CLI真实存在。
 - **诚实边界**：provision response仍 `spawn_supported_for_project_tasks=false`；项目卡真dispatch需H1/H2/review人工批准，当前真实T1–T7=0；MCP catalog仅linear/n8n且非本项目必需，尚未装。
 
+## 22. v0.24-C1真实落地：项目Leader Chat CLI桥 + uploads（verified）
+
+- App新增 `POST/GET /api/projects/{id}/uploads`、download与safe-root；白名单 `.pdf/.docx/.md/.txt/.png/.jpg/.webp`，文档≤20MB/图片≤10MB；文件名拒 `.env/*.key/.ssh`；落盘 `workspace/uploads/<sha12>/<safe名>`，DB记 kind/mime/size/sha256/rel_path/extracted_text/text_status。
+- 抽取真实：PDF pypdf、DOCX zip word/document.xml、MD/TXT UTF-8；失败如实 `extract_unavailable` + reason，不伪造文本；图片只记路径→leader用`vision_analyze`。
+- App新增 `POST/GET /api/projects/{id}/chat`：owner gate；真实项目leader Hermes namespace（非allcontrol）调用 `hermes -p <ns> -z prompt --no-restore-cwd --usage-file`；subprocess cwd=项目workspace，上一消息 session 用 `--resume`；超时/失败502，leader缺失409。
+- **真实doc smoke**：account1/project1 `app-provision-smoke`上传 `chat-proof.txt` 65B sha `76807689390a…` text_status ok；Chat leader `a1p1appprovisionsmokecommander1` 回答唯一token **CHAT-UPLOAD-PROOF-XYZ**，session `20261223_031617_de80c8`，usage input14328/output327/reasoning134/api2。
+- **真实image smoke**：上传 `team-provision.png` 212559B text_status image_path；Chat回答画面标题 **App Provision Smoke**，session `20261223_031716_5c29f1`，usage6413/175/api2；证明绝对路径+vision_analyze真实可读workspace附件。
+- **UI E2E**：375/768 login→项目1→Chat tab→setInputFiles `ui-chat-proof.txt` → badge `附件 3 · 选中 1`→发送；leader气泡含 **UI-CHAT-PROOF-QWE**；overflow375=0/768=0、chatErrors=null、failing[]；截图 `/private/tmp/project-agent-shots-v024c/375-leader-chat-upload.png,768…`；报告 `/tmp/ui-v024c-chat-report.json`。
+- **DB诚实**：仅存用户消息+upload_ids+leader_profile+session_id，`assistant_text_persisted=false`；测试断言token不在DB message_text，历史API无answer字段。
+- 验证：pytest **125 passed /1 skipped/86.50% coverage**（cov-fail-under80 exit0）；前端 build-web exit0；Alembic head `44fe673a7e18`（upload/chat两表SQLite测试head+downgrade pass）；docs build+页面HTTP200。
+- **诚实边界**：CLI subprocess cwd=项目workspace，但leader Agent terminal工具默认工作目录仍 `/Users/rayray`；bridge prompt强制先cd+绝对路径，图片vision实际读成功；进程级Agent workspace pin尚未完成（C2/C3继续）。Chat为单次JSON非SSE；附件上限5条/prompt截32K；不自动派任务/伪造running。
+

@@ -454,6 +454,34 @@ class RoleTemplateUpdate(SQLModel):
     mcp_servers: Optional[list[str]] = None
 
 
+class ProjectUpload(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: int = Field(index=True)
+    uploader_account_id: Optional[int] = Field(default=None, index=True)  # None=legacy anonymous staging
+    filename: str = ""  # safe basename only; never raw traversal path
+    rel_path: str  # workspace-relative uploads/<sha12>/<safe name>
+    sha256: str = Field(index=True)
+    size: int = 0
+    mime_type: str = ""
+    kind: str = "doc"  # doc/image
+    text_status: str = "unavailable"  # ok/image_path/extract_unavailable
+    extracted_text: str = ""  # pypdf/docx/txt actual extraction; image uses path+vision_analyze
+    extract_reason: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class ProjectChatMessage(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: int = Field(index=True)
+    account_id: Optional[int] = Field(default=None, index=True)
+    message_text: str  # user message only; Hermes assistant正文 intentionally not copied
+    upload_ids_json: str = "[]"
+    leader_profile: Optional[str] = None  # real project leader Hermes namespace
+    session_id: Optional[str] = Field(default=None, index=True)  # CLI usage-file session id for resume
+    role: str = "user"
+    created_at: datetime = Field(default_factory=utcnow)
+
+
 def init_db() -> None:
     SQLModel.metadata.create_all(engine)
 

@@ -24,9 +24,10 @@ def model_source_profile() -> str:
     return os.environ.get("HERMES_MODEL_SOURCE_PROFILE", "allcontrol")
 
 
-def profile_namespace(account_id: int, project_id: int, agent: AgentProfile) -> str:
+def profile_namespace(account_id: int, project: Project, agent: AgentProfile) -> str:
     role = re.sub(r"[^a-z0-9]", "", (agent.role_code or agent.template_code or "member").lower())
-    namespace = f"a{account_id}p{project_id}{role}{agent.id or 0}"
+    slug = re.sub(r"[^a-z0-9]", "", (project.slug or "").lower())[:18]
+    namespace = f"a{account_id}p{project.id or 0}{slug}{role}{agent.id or 0}"
     namespace = re.sub(r"[^a-z0-9]", "", namespace.lower())
     if len(namespace) > 64:
         raise ValueError(f"namespace_too_long:{len(namespace)}")
@@ -141,7 +142,7 @@ def provision_project_profiles(
     created = existing = failed = 0
     for agent in agents:
         try:
-            namespace = profile_namespace(project.owner_account_id, project.id or 0, agent)
+            namespace = profile_namespace(project.owner_account_id, project, agent)
         except ValueError as exc:
             failed += 1
             records.append({"agent_code": agent.code, "status": "failed", "reason": str(exc)})

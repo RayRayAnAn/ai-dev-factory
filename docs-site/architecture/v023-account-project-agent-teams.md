@@ -254,7 +254,7 @@ A账号登录→建项目“电商后台”+GitHub URL→docs00–08落盘→选
 ## 21. v0.24-B2真实落地：Hermes profile provision + Kanban spawn smoke
 
 - App新增 `POST /api/projects/{id}/provision-profiles`；owner-scoped，legacy owner-null返回409 `account_required_for_provision`。
-- Namespace `<a{account_id}p{project_id}{role_code}{agent_id}>`（lowercase alnum≤64）；只对本项目AgentProfile roster创建profile。
+- Namespace `<a{account_id}p{project_id}{slug}{role_code}{agent_id}>`（lowercase alnum≤64，slug截18字符）；只对本项目AgentProfile roster创建profile；隔离DB/live同IDs不撞名。
 - 真实命令 `/opt/hermes-tools/hermes-agent/bin/hermes profile create <ns> --no-alias`；只复制allcontrol **model块**，不clone Feishu `.env/SOUL`；profile目录700、config/SOUL600。
 - 角色SOUL重写为项目角色；预置 local skills：`project-role` + RoleTemplate named skills（commander=`flow-supervision`,`quality-gate`；dev-master=`implementation`,`self-build`等），每skill为真实可enabled的SKILL.md。
 - MCP诚实：RoleTemplate mcp为空→`mcp_unconfigured`；声明名未真实配置→`declared_unavailable`，不伪造工具可用。

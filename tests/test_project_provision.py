@@ -72,6 +72,7 @@ def test_provision_endpoint_really_writes_profile_files_and_manifest(client, mon
     for record in body["records"]:
         namespace = record["namespace"]
         assert namespace.isalnum() and namespace.startswith(f"a{account_id}p{project['id']}")
+        assert "provisionproject" in namespace, "slug must isolate same DB ids across deployments"
         profile_dir = profiles_root / namespace
         assert (profile_dir / "config.yaml").exists()
         config_text = (profile_dir / "config.yaml").read_text(encoding="utf-8")

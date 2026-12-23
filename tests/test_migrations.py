@@ -6,7 +6,7 @@ from alembic.config import Config
 
 
 ROOT = Path(__file__).resolve().parents[1]
-HEAD_REVISION = "0b54f7421feb"
+HEAD_REVISION = "fe4241158d28"
 
 
 def test_baseline_upgrade_and_downgrade(tmp_path, monkeypatch):
@@ -43,7 +43,9 @@ def test_baseline_upgrade_and_downgrade(tmp_path, monkeypatch):
         "modelprofile",
         "notificationsub",
         "project",
+        "projectmember",
         "taskartifact",
+        "vaultsecret",
     }
     assert tables == expected | {"alembic_version"}
 

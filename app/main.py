@@ -22,6 +22,8 @@ from app.routers.github import router as github_router
 from app.routers.jobs import router as jobs_router
 from app.routers.models_registry import router as models_router
 from app.routers.notifications import router as notifications_router
+from app.routers.membership import router as membership_router
+from app.routers.vault import router as vault_router
 from app.routers.execution import router as execution_router
 from app.routers.features import router as features_router
 from app.routers.health import router as health_router
@@ -42,8 +44,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="AI Dev Factory v0.17",
-    version="0.17.0-dev",
+    title="AI Dev Factory v0.18",
+    version="0.18.0-dev",
     description="Local AI-native multi-agent development control plane bootstrap.",
     lifespan=lifespan,
 )
@@ -59,7 +61,8 @@ for router in [health_router, projects_router, features_router, docs_router,
                cards_router, execution_router, workspace_router, chat_router, terminal_router,
                github_router, cron_router, models_router, agents_router,
                audit_router, auth_router, artifacts_router,
-               jobs_router, notifications_router]:
+               jobs_router, notifications_router,
+               membership_router, vault_router]:
     app.include_router(router)
 
 if WEB_DIR.exists():

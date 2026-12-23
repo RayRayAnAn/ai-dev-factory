@@ -312,6 +312,31 @@ class DocApproval(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
 
+class ProjectMemberCreate(SQLModel):
+    member_name: str
+    role: str = "viewer"
+
+
+class VaultSecretStore(SQLModel):
+    name: str
+    value: str
+
+
+class ProjectMember(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: int = Field(index=True)
+    member_name: str = Field(index=True)  # human identity matching gate reviewer_name
+    role: str = "viewer"  # admin/approver/dev/viewer; staging registry, app enforces gates
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class VaultSecret(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(index=True, unique=True)  # env/Vault secret label; ciphertext only
+    ciphertext: str = ""  # Fernet token base64; plaintext never stored/echoed
+    created_at: datetime = Field(default_factory=utcnow)
+
+
 class NotificationSubCreate(SQLModel):
     platform: str
     chat_id: str

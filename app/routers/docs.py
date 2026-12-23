@@ -90,6 +90,14 @@ def approve_document(
     doc = session.get(Document, doc_id)
     if doc is None:
         raise HTTPException(status_code=404, detail="文档不存在")
+    from app.rbac import approval_allowed
+
+    if not approval_allowed(session, doc.project_id, reviewer_name):
+        return JSONResponse(
+            status_code=403,
+            content={"code": "role_forbidden",
+                     "detail": f"成员 {reviewer_name} 在项目 {doc.project_id} 无 approver/admin 角色。"},
+        )
     approval = DocApproval(
         doc_id=doc.id,
         version=doc.version,

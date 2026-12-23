@@ -11,7 +11,7 @@ if _pg_url_for_integration_test:
     os.environ["AI_DEV_PG_TEST_URL"] = _pg_url_for_integration_test
 
 # Auth/model/terminal runtime env must not leak into the isolated test suite.
-for _key in ("APP_AUTH_MODE", "APP_API_TOKEN", "APP_AUTH_ROLE", "MODEL_API_KEY", "TERMINAL_ENABLED"):
+for _key in ("APP_AUTH_MODE", "APP_API_TOKEN", "APP_AUTH_ROLE", "MODEL_API_KEY", "TERMINAL_ENABLED", "APP_VAULT_KEY"):
     os.environ.pop(_key, None)
 
 import pytest

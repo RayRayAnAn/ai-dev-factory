@@ -302,6 +302,14 @@ def approve_feature_plan_gate(
             status_code=409,
             content={"code": "plan_required", "detail": "先生成六角色任务计划；没有计划就没有可确认闸门。"},
         )
+    from app.rbac import approval_allowed
+
+    if not approval_allowed(session, feature.project_id, reviewer_name):
+        return JSONResponse(
+            status_code=403,
+            content={"code": "role_forbidden",
+                     "detail": f"成员 {reviewer_name} 在项目 {feature.project_id} 无 approver/admin 角色。"},
+        )
 
     latest_version = max(task.plan_version for task in tasks)
     latest_tasks = [task for task in tasks if task.plan_version == latest_version]
@@ -373,6 +381,10 @@ def review_feature(
     feature = session.get(Feature, feature_id)
     if feature is None:
         raise HTTPException(status_code=404, detail="Feature不存在")
+    from app.rbac import approval_allowed
+
+    if not approval_allowed(session, feature.project_id, reviewer_name):
+        raise HTTPException(status_code=403, detail="role_forbidden")
     previous = feature.status
     reviewed_at = utcnow()
     feature.reviewed_by = reviewer_name

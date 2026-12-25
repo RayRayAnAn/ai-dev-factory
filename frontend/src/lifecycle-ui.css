@@ -31,3 +31,23 @@
 .entity-card .list-row {
   overflow-wrap: anywhere;
 }
+
+/* v0.26 UI projection fixes: loaded task links + no page-level overflow at 768 */
+.dashboard-columns > .card,
+.entity-card {
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+.dashboard-columns > .card pre,
+.entity-card pre {
+  max-width: 100%;
+  overflow-x: hidden;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 1023px) {
+  .dashboard-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

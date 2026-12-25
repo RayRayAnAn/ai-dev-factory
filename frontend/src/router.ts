@@ -1,4 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
+import { fetchJson } from './api.ts';
+import type { AccountSessionResponse } from './types.ts';
 import DashboardView from './views/DashboardView.vue';
 import ProjectsView from './views/ProjectsView.vue';
 import ProjectIdeView from './views/ProjectIdeView.vue';
@@ -25,6 +27,17 @@ const router = createRouter({
     { path: '/login', component: AccountView, meta: { label: '账号登录' } },
     { path: '/role-templates', component: RoleTemplatesView, meta: { label: '角色模板' } },
   ],
+});
+
+router.beforeEach(async (to) => {
+  if (to.path === '/login') return true;
+  try {
+    const session = await fetchJson<AccountSessionResponse>('/api/accounts/me');
+    if (session.account) return true;
+  } catch {
+    // no session cookie: authentication entry owns the redirect
+  }
+  return { path: '/login', query: { redirect: to.fullPath || '/dashboard' } };
 });
 
 export default router;

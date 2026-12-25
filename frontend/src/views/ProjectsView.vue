@@ -89,7 +89,7 @@ function workspaceLabel(project: Project) {
       <p>真实 workspace 路径、repo owner/name 与默认分支；CRUD持久化在 SQLite，空值明确标注。</p>
       <div class="account-row">
         <span>{{ account ? `账号：${account.nickname}` : '未登录 · 只能看 legacy LAN registry' }}</span>
-        <RouterLink to="/login" class="btn btn-ghost">{{ account ? '账号/登出' : '登录 / 注册 →' }}</RouterLink>
+        <span v-if="account" class="pill-badge badge-neutral">当前账号 · {{ account.nickname }}</span>
       </div>
     </div>
   </section>
@@ -98,7 +98,7 @@ function workspaceLabel(project: Project) {
     <button v-if="account" class="form-toggle-btn" type="button" :aria-expanded="formOpen" @click="toggleForm">
       {{ formOpen ? '收起新建表单' : '＋ 新建项目' }}
     </button>
-    <RouterLink v-else to="/login" class="btn btn-primary">登录后建项目 →</RouterLink>
+    <p v-else class="muted">未认证访问由独立入口页接管，工作台只面向已登录账号。</p>
     <div v-if="formOpen" class="card form-card">
       <form @submit.prevent="submit">
         <div class="form-grid">
@@ -130,8 +130,7 @@ function workspaceLabel(project: Project) {
   <section v-else-if="!store.projects.length" class="empty-state">
     <strong>还没有项目</strong>
     <p>先建一个项目 registry，才能挂文档、Feature和真实 workspace files。没有 Hermes board 时不会伪造任务。</p>
-    <RouterLink v-if="!account" to="/login" class="btn btn-primary">登录/注册后建项目 →</RouterLink>
-    <button v-else class="btn btn-primary" type="button" @click="formOpen = true">＋ 新建项目</button>
+    <button class="btn btn-primary" type="button" @click="formOpen = true">＋ 新建项目</button>
   </section>
 
   <div v-else class="entity-grid">

@@ -1,9 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import Icon from './components/Icon.vue';
+import { fetchJson } from './api.ts';
+import type { Account, AccountSessionResponse } from './types.ts';
 import { useAppStore } from './stores/app.ts';
 
 const store = useAppStore();
+const route = useRoute();
+const router = useRouter();
+
+const account = ref<Account | null>(null);
+const isLoginRoute = computed(() => route.path === '/login');
 
 const navItems = [
   { label: '总览', path: '/dashboard', icon: 'home' },
@@ -27,13 +35,52 @@ const statusTone = computed(() => {
   return store.health.status === 'ok' ? 'healthy' : 'degraded';
 });
 
-onMounted(() => {
-  store.refreshAll();
+async function loadAccount() {
+  try {
+    const session = await fetchJson<AccountSessionResponse>('/api/accounts/me');
+    account.value = session.account;
+  } catch {
+    account.value = null;
+  }
+}
+
+async function logoutUser() {
+  try {
+    await fetchJson<{ status: string }>('/api/accounts/logout', { method: 'POST' });
+  } finally {
+    account.value = null;
+    await router.push('/login');
+  }
+}
+
+onMounted(async () => {
+  await loadAccount();
+  if (!isLoginRoute.value) store.refreshAll();
+});
+
+watch(() => route.path, async (path) => {
+  if (path !== '/login') await loadAccount();
 });
 </script>
 
 <template>
-  <div class="app-frame">
+  <div v-if="isLoginRoute" class="auth-frame">
+    <header class="auth-topbar">
+      <RouterLink to="/login" class="brand" aria-label="登录入口">
+        <span class="brand-mark">AD</span>
+        <span class="brand-text">
+          <strong>AI Dev Factory</strong>
+          <small class="brand-sub">ACCESS CONTROL PLANE</small>
+        </span>
+      </RouterLink>
+      <span class="auth-kicker">SIGN IN · REGISTER</span>
+    </header>
+    <main class="auth-main">
+      <RouterView />
+    </main>
+  </div>
+
+  <div v-else class="app-frame">
     <header class="topbar">
       <RouterLink to="/dashboard" class="brand" aria-label="返回总览">
         <span class="brand-mark">AD</span>
@@ -48,6 +95,12 @@ onMounted(() => {
           <span class="pill-dot" aria-hidden="true"></span>
           {{ statusLabel }}
         </span>
+        <div v-if="account" class="user-chip">
+          <span class="user-dot" aria-hidden="true">●</span>
+          <strong class="user-nickname">{{ account.nickname }}</strong>
+          <small class="user-handle">@{{ account.username }}</small>
+          <button class="chip-logout" type="button" aria-label="登出当前账号" @click="logoutUser">登出</button>
+        </div>
         <button
           class="icon-btn refresh-btn"
           type="button"
@@ -116,7 +169,7 @@ onMounted(() => {
           :class="`toast-${toast.tone}`"
         >
           <span>{{ toast.message }}</span>
-          <button class="toast-close" type="button" aria-label="关闭提示" @click="store.dismissToast(toast.id)">
+          <button class="toast-close" aria-label="关闭提示" @click="store.dismissToast(toast.id)">
             ×
           </button>
         </div>

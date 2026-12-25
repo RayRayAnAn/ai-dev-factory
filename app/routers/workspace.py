@@ -1,16 +1,19 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlmodel import Session, SQLModel
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from sqlmodel import Session, SQLModel, select
 
+from app.accounts import can_access_project, current_account
 from app.db import get_session
-from app.models import Project
+from app.models import GitOperation, Project
 
 router = APIRouter(prefix="/api/workspace", tags=["workspace"])
 
@@ -41,10 +44,15 @@ class FileDeleteRequest(SQLModel):
     path: str
 
 
-def _project_root(project_id: int, db_session: Session) -> Path:
+class GitOperationRequest(SQLModel):
+    action: str  # init|fetch|pull
+    branch: Optional[str] = None
+
+
+def _project_root(project_id: int, request: Request, db_session: Session) -> Path:
     project = db_session.get(Project, project_id)
-    if project is None or project.deleted:
-        raise HTTPException(status_code=404, detail="项目不存在")
+    if not can_access_project(request, project):
+        raise HTTPException(status_code=404, detail="项目不存在或不属于当前账号")
     root = Path(project.workspace_root).expanduser().resolve()
     if not root.is_dir():
         raise HTTPException(status_code=404, detail="workspace 不存在或不是目录")
@@ -72,11 +80,12 @@ def _is_sensitive(rel: str) -> bool:
 
 @router.get("/files")
 def list_workspace_files(
+    request: Request,
     project_id: int = Query(...),
     path: str = Query(default=""),
     db_session: Session = Depends(get_session),
 ):
-    root = _project_root(project_id, db_session)
+    root = _project_root(project_id, request, db_session)
     target, rel = _relative_target(root, path)
     if not target.is_dir():
         raise HTTPException(status_code=404, detail="目录不存在")
@@ -114,11 +123,12 @@ def list_workspace_files(
 
 @router.get("/file")
 def read_workspace_file(
+    request: Request,
     project_id: int = Query(...),
     path: str = Query(...),
     db_session: Session = Depends(get_session),
 ):
-    root = _project_root(project_id, db_session)
+    root = _project_root(project_id, request, db_session)
     target, rel = _relative_target(root, path)
     if _is_sensitive(rel):
         raise HTTPException(status_code=403, detail="敏感路径不可读取")
@@ -139,11 +149,12 @@ def read_workspace_file(
 
 @router.get("/git")
 def workspace_git(
+    request: Request,
     project_id: int = Query(...),
     action: str = Query(default="status", description="status|log|diff"),
     db_session: Session = Depends(get_session),
 ):
-    root = _project_root(project_id, db_session)
+    root = _project_root(project_id, request, db_session)
     probe = subprocess.run(
         ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],
         capture_output=True,
@@ -172,6 +183,168 @@ def workspace_git(
     }
 
 
+GIT_OPERATION_ACTIONS = {"init", "fetch", "pull"}
+REMOTE_BASE_SSH443 = "ssh://git@ssh.github.com:443"
+
+
+def _repo_url(project: Project) -> Optional[str]:
+    owner = re.sub(r"[^A-Za-z0-9_.-]", "", (project.repo_owner or "").strip())
+    repo = re.sub(r"[^A-Za-z0-9_.-]", "", (project.repo_name or "").strip())
+    if not owner or not repo:
+        return None
+    return f"{REMOTE_BASE_SSH443}/{owner}/{repo}.git"
+
+
+def _run_git(root: Path, args: list[str], timeout: int = 30) -> dict:
+    command = ["git", "-C", str(root), *args]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "status": "timeout", "exit_code": None, "stdout": "", "stderr_class": "TimeoutExpired"}
+    stderr_line = result.stderr.splitlines()[0][:300] if result.returncode != 0 and result.stderr else None
+    return {
+        "ok": result.returncode == 0,
+        "status": "ok" if result.returncode == 0 else "failed",
+        "exit_code": result.returncode,
+        "stdout": (result.stdout or "")[-8192:],
+        "stderr_class": stderr_line,
+    }
+
+
+def _record_git_operation(
+    session: Session,
+    project_id: int,
+    actor_account_id: Optional[int],
+    action: str,
+    branch: str,
+    remote_url: Optional[str],
+    result: dict,
+    head_sha: Optional[str] = None,
+) -> GitOperation:
+    record = GitOperation(
+        project_id=project_id,
+        actor_account_id=actor_account_id,
+        action=action,
+        branch=branch,
+        remote_url=remote_url,
+        result_status=result["status"],
+        head_sha=head_sha,
+        output_summary=(result.get("stdout") or "")[-4096:],
+        error_class=result.get("stderr_class"),
+    )
+    session.add(record)
+    session.commit()
+    session.refresh(record)
+    return record
+
+
+@router.post("/git-operation")
+def run_git_operation(
+    payload: GitOperationRequest,
+    request: Request,
+    project_id: int = Query(...),
+    db_session: Session = Depends(get_session),
+):
+    project = db_session.get(Project, project_id)
+    if not can_access_project(request, project):
+        raise HTTPException(status_code=404, detail="项目不存在或不属于当前账号")
+    action = (payload.action or "").strip().lower()
+    if action not in GIT_OPERATION_ACTIONS:
+        raise HTTPException(status_code=400, detail=f"action 必须是 {sorted(GIT_OPERATION_ACTIONS)}")
+    branch = re.sub(r"[^A-Za-z0-9._/-]", "", (payload.branch or project.default_branch or "main").strip())
+    if not branch:
+        raise HTTPException(status_code=400, detail="branch 为空")
+    root = _project_root(project_id, request, db_session)
+    remote_url = _repo_url(project)
+    account = current_account(request)
+    actor_id = account.id if account else None
+
+    probe = _run_git(root, ["rev-parse", "--is-inside-work-tree"], timeout=5)
+    is_repo = probe["ok"]
+    if action == "init":
+        init = _run_git(root, ["init"], timeout=10)
+        if not init["ok"]:
+            record = _record_git_operation(db_session, project_id, actor_id, action, branch, remote_url, init)
+            return {"status": record.result_status, "action": action, "record_id": record.id,
+                    "error_class": record.error_class}
+        remote_added = False
+        if remote_url:
+            add_remote = _run_git(root, ["remote", "add", "origin", remote_url], timeout=8)
+            remote_added = add_remote["ok"]
+        head_probe = _run_git(root, ["rev-parse", "HEAD"], timeout=5)
+        head_sha = (head_probe.get("stdout") or "").strip() if head_probe["ok"] else None
+        record = _record_git_operation(db_session, project_id, actor_id, action, branch, remote_url,
+                                       {"status": "ok", "stdout": init.get("stdout") or ""}, head_sha)
+        return {"status": "ok", "action": action, "record_id": record.id, "remote_url": remote_url,
+                "remote_added": remote_added, "head_sha": head_sha}
+    if not is_repo:
+        record = _record_git_operation(db_session, project_id, actor_id, action, branch, remote_url,
+                                       {"status": "no_git", "stdout": "", "stderr_class": probe.get("stderr_class")})
+        return {"status": "no_git", "action": action, "record_id": record.id,
+                "reason": "workspace 不是 Git 仓库；先 init"}
+    if remote_url:
+        origin_probe = _run_git(root, ["remote", "get-url", "origin"], timeout=5)
+        if not origin_probe["ok"]:
+            add_remote = _run_git(root, ["remote", "add", "origin", remote_url], timeout=8)
+            if not add_remote["ok"]:
+                record = _record_git_operation(db_session, project_id, actor_id, action, branch, remote_url, add_remote)
+                return {"status": "failed", "action": action, "record_id": record.id,
+                        "error_class": record.error_class}
+    if action == "fetch":
+        result = _run_git(root, ["fetch", "--no-tags", "origin", branch], timeout=35)
+        head_probe = _run_git(root, ["rev-parse", "FETCH_HEAD"], timeout=5)
+        head_ref = (head_probe.get("stdout") or "").strip() if result["ok"] and head_probe["ok"] else None
+    else:
+        result = _run_git(root, ["pull", "--ff-only", "origin", branch], timeout=35)
+        head_probe = _run_git(root, ["rev-parse", "HEAD"], timeout=5)
+        head_ref = (head_probe.get("stdout") or "").strip() if result["ok"] and head_probe["ok"] else None
+    record = _record_git_operation(db_session, project_id, actor_id, action, branch, remote_url, result, head_ref)
+    return {
+        "status": record.result_status,
+        "action": action,
+        "record_id": record.id,
+        "remote_url": remote_url,
+        "head_sha": head_ref,
+        "output_head": (result.get("stdout") or "")[:240],
+        "error_class": record.error_class,
+    }
+
+
+@router.get("/git-operations")
+def list_git_operations(
+    request: Request,
+    project_id: int = Query(...),
+    limit: int = Query(default=20, ge=1, le=100),
+    db_session: Session = Depends(get_session),
+):
+    project = db_session.get(Project, project_id)
+    if not can_access_project(request, project):
+        raise HTTPException(status_code=404, detail="项目不存在或不属于当前账号")
+    rows = db_session.exec(
+        select(GitOperation)
+        .where(GitOperation.project_id == project_id)
+        .order_by(GitOperation.id.desc())
+        .limit(limit)
+    ).all()
+    items = [
+        {
+            "id": row.id,
+            "project_id": row.project_id,
+            "actor_account_id": row.actor_account_id,
+            "action": row.action,
+            "branch": row.branch,
+            "remote_url": row.remote_url,
+            "result_status": row.result_status,
+            "head_sha": row.head_sha,
+            "output_head": (row.output_summary or "")[:240],
+            "error_class": row.error_class,
+            "created_at": row.created_at.isoformat(),
+        }
+        for row in rows
+    ]
+    return {"status": "ok", "project_id": project_id, "count": len(items), "items": items}
+
+
 def _save_target(root: Path, requested_path: str) -> tuple[Path, str]:
     target, rel = _relative_target(root, requested_path)
     if not rel:
@@ -184,10 +357,11 @@ def _save_target(root: Path, requested_path: str) -> tuple[Path, str]:
 @router.post("/file-save")
 def save_workspace_file(
     payload: FileSaveRequest,
+    request: Request,
     project_id: int = Query(...),
     db_session: Session = Depends(get_session),
 ):
-    root = _project_root(project_id, db_session)
+    root = _project_root(project_id, request, db_session)
     target, rel = _save_target(root, payload.path)
     encoded = payload.content.encode("utf-8")
     if len(encoded) > MAX_FILE_BYTES:
@@ -207,10 +381,11 @@ def save_workspace_file(
 @router.post("/file-rename")
 def rename_workspace_file(
     payload: FileRenameRequest,
+    request: Request,
     project_id: int = Query(...),
     db_session: Session = Depends(get_session),
 ):
-    root = _project_root(project_id, db_session)
+    root = _project_root(project_id, request, db_session)
     source, rel_source = _save_target(root, payload.path)
     dest, rel_dest = _save_target(root, payload.new_path)
     if not source.is_file():
@@ -225,10 +400,11 @@ def rename_workspace_file(
 @router.post("/file-copy")
 def copy_workspace_file(
     payload: FileCopyRequest,
+    request: Request,
     project_id: int = Query(...),
     db_session: Session = Depends(get_session),
 ):
-    root = _project_root(project_id, db_session)
+    root = _project_root(project_id, request, db_session)
     source, rel_source = _save_target(root, payload.path)
     dest, rel_dest = _save_target(root, payload.new_path)
     if not source.is_file():
@@ -245,10 +421,11 @@ def copy_workspace_file(
 @router.post("/file-delete")
 def delete_workspace_file(
     payload: FileDeleteRequest,
+    request: Request,
     project_id: int = Query(...),
     db_session: Session = Depends(get_session),
 ):
-    root = _project_root(project_id, db_session)
+    root = _project_root(project_id, request, db_session)
     target, rel = _save_target(root, payload.path)
     if not target.exists():
         raise HTTPException(status_code=404, detail="目标不存在")

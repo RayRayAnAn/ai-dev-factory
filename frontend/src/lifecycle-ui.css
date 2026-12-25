@@ -1,0 +1,33 @@
+/* v0.25-C2/C3 lifecycle controls: compact form grammar, mobile-safe wrapping */
+.filter-row.wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.field-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0.4rem 0.625rem;
+  border: 1px solid #343434;
+  border-radius: 8px;
+  background: #202020;
+  color: #ededed;
+}
+
+.field-input::placeholder {
+  color: #737373;
+  font-style: italic;
+}
+
+.entity-card .filter-row.wrap .btn {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.entity-card .list-row {
+  overflow-wrap: anywhere;
+}

@@ -14,7 +14,7 @@ import pytest
 from sqlalchemy.engine.url import make_url
 
 ROOT = Path(__file__).resolve().parents[1]
-HEAD_REVISION = "44fe673a7e18"
+HEAD_REVISION = "c3d1f2a4b5e6"
 PG_URL_RAW = (
     os.getenv("AI_DEV_PG_TEST_URL") or os.getenv("APP_DATABASE_URL") or ""
 ).strip()
@@ -29,7 +29,7 @@ EXPECTED_TABLES = {
     "executionevent", "executionsession", "feature", "featurehistory",
     "featureplangatedecision", "featuretaskdraft", "githubdelivery", "jobqueue",
     "kanbantasklink", "modelprofile", "notificationsub", "project", "projectchatmessage",
-    "projectmember", "projectupload",
+    "gitoperation", "projectaccess", "projectmember", "projectupload",
     "roletemplate", "taskartifact", "vaultsecret",
 }
 

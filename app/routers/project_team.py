@@ -3,10 +3,13 @@ from __future__ import annotations
 import json
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, SQLModel, select
 
+from app.accounts import can_access_project
+from app.db import get_session
+from app.hermes_lifecycle import remove_agent_hermes_state
 from app.models import AgentProfile, AgentProfileCreate, Project, RoleTemplate, engine
 from app.routers.agents import serialize_agent
 from app.routers.role_templates import _seed_defaults
@@ -29,10 +32,10 @@ class TeamAgentUpdate(SQLModel):
     role_code: Optional[str] = None
 
 
-def _project_or_404(session: Session, project_id: int) -> Project:
+def _project_or_404(session: Session, project_id: int, request: Request) -> Project:
     project = session.get(Project, project_id)
-    if project is None or project.deleted:
-        raise HTTPException(status_code=404, detail="项目不存在")
+    if not can_access_project(request, project):
+        raise HTTPException(status_code=404, detail="项目不存在或不属于当前账号")
     return project
 
 
@@ -53,20 +56,20 @@ def _has_other_leader(session: Session, project_id: int, exclude_id: Optional[in
 
 
 @router.get("/{project_id}/agents")
-def list_project_agents(project_id: int):
+def list_project_agents(project_id: int, request: Request):
     with Session(engine, expire_on_commit=False) as session:
-        _project_or_404(session, project_id)
+        _project_or_404(session, project_id, request)
         profiles = _project_agents(session, project_id)
     return {"status": "ok", "count": len(profiles), "items": [serialize_agent(item) for item in profiles]}
 
 
 @router.post("/{project_id}/agents", status_code=201)
-def create_project_agent(project_id: int, payload: AgentProfileCreate):
+def create_project_agent(project_id: int, payload: AgentProfileCreate, request: Request):
     role_code = (payload.role_code or payload.template_code or "").strip()
     if role_code not in PROJECT_ROLES:
         raise HTTPException(status_code=422, detail=f"项目角色未知：{role_code or 'empty'}；允许 {sorted(PROJECT_ROLES)}")
     with Session(engine, expire_on_commit=False) as session:
-        _project_or_404(session, project_id)
+        _project_or_404(session, project_id, request)
         if payload.leader_flag and _has_other_leader(session, project_id):
             raise HTTPException(status_code=409, detail="该项目已有 leader；一个项目只允许一个 leader")
         _seed_defaults(session)
@@ -96,9 +99,9 @@ def create_project_agent(project_id: int, payload: AgentProfileCreate):
 
 
 @router.patch("/{project_id}/agents/{agent_id}")
-def update_project_agent(project_id: int, agent_id: int, payload: TeamAgentUpdate):
+def update_project_agent(project_id: int, agent_id: int, payload: TeamAgentUpdate, request: Request):
     with Session(engine, expire_on_commit=False) as session:
-        _project_or_404(session, project_id)
+        _project_or_404(session, project_id, request)
         profile = session.get(AgentProfile, agent_id)
         if profile is None or profile.project_id != project_id:
             raise HTTPException(status_code=404, detail="项目 Agent 不存在")
@@ -118,10 +121,41 @@ def update_project_agent(project_id: int, agent_id: int, payload: TeamAgentUpdat
     return {"status": "updated", "item": serialize_agent(profile)}
 
 
-@router.get("/{project_id}/team")
-def project_team(project_id: int):
+@router.delete("/{project_id}/agents/{agent_id}")
+def delete_project_agent(
+    project_id: int,
+    agent_id: int,
+    request: Request,
+    confirm: Optional[str] = Query(None),
+):
     with Session(engine, expire_on_commit=False) as session:
-        _project_or_404(session, project_id)
+        project = _project_or_404(session, project_id, request)
+        profile = session.get(AgentProfile, agent_id)
+        if profile is None or profile.project_id != project_id:
+            raise HTTPException(status_code=404, detail="项目 Agent 不存在")
+        expected = (confirm or "").strip()
+        if expected != profile.code:
+            raise HTTPException(status_code=409, detail="team_delete_confirmation_required")
+        if profile.leader_flag and not _has_other_leader(session, project_id, exclude_id=agent_id):
+            raise HTTPException(status_code=409, detail="leader_reassign_required：先提拔另一成员为 leader 再删")
+        lifecycle = remove_agent_hermes_state(session, project_id, profile)
+        namespace = profile.hermes_profile
+        session.delete(profile)
+        session.commit()
+    return {
+        "status": "hard_deleted",
+        "agent_id": agent_id,
+        "code": profile.code,
+        "hermes_profile": namespace,
+        "db_deleted_counts": {"agent_profile": 1},
+        "hermes_lifecycle": lifecycle,
+    }
+
+
+@router.get("/{project_id}/team")
+def project_team(project_id: int, request: Request):
+    with Session(engine, expire_on_commit=False) as session:
+        _project_or_404(session, project_id, request)
         profiles = _project_agents(session, project_id)
     leader = next((item for item in profiles if item.leader_flag), None)
     return {

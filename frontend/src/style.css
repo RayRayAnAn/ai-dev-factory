@@ -777,7 +777,7 @@ dd,
 .form-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: .56rem;
+  gap: .625rem;
 }
 
 @media (min-width: 768px) {

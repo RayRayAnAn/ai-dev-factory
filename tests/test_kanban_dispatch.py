@@ -51,6 +51,18 @@ def test_dispatch_real_creates_six_linked_tasks(client, project, monkeypatch):
             )
         return SimpleNamespace(returncode=0, stdout="ok", stderr="")
 
+    monkeypatch.setattr(
+        kd,
+        "_role_profiles",
+        lambda session, project_id: {
+            "dev-ray": f"a{project['owner_account_id']}p{project['id']}fixturereq1",
+            "product-manager": f"a{project['owner_account_id']}p{project['id']}fixturepm1",
+            "dev-master": f"a{project['owner_account_id']}p{project['id']}fixturedev1",
+            "test-master": f"a{project['owner_account_id']}p{project['id']}fixturetest1",
+            "code-reviewer": f"a{project['owner_account_id']}p{project['id']}fixturereview1",
+            "ci-runner": f"a{project['owner_account_id']}p{project['id']}fixtureci1",
+        },
+    )
     monkeypatch.setattr(kd.subprocess, "run", fake_run)
     dispatched = client.post(f"/api/features/{fid}/dispatch-real")
     assert dispatched.status_code == 200, dispatched.text
@@ -61,6 +73,21 @@ def test_dispatch_real_creates_six_linked_tasks(client, project, monkeypatch):
     links = client.get(f"/api/features/{fid}/dispatch-links")
     assert links.status_code == 200
     assert links.json()["count"] == 6
+    assert all(item.get("assignee_profile") for item in links.json()["items"])
     feature_list = client.get("/api/features")
     current = next(item for item in feature_list.json() if item["id"] == fid)
     assert current["status"] == "开发中"
+
+
+def test_dispatch_real_profile_binding_fails_without_namespaces(client, project):
+    fid = _prepare_approved_feature(client, project)
+    dispatched = client.post(f"/api/features/{fid}/dispatch-real")
+    assert dispatched.status_code == 200, dispatched.text
+    body = dispatched.json()
+    assert body["status"] == "dispatch_failed"
+    assert body["stage"] == "profile_binding"
+    assert len(body["missing_roles"]) == 6
+    assert body["dispatch"]["state"] == "not_dispatched"
+    links = client.get(f"/api/features/{fid}/dispatch-links")
+    assert links.json()["count"] == 0
+

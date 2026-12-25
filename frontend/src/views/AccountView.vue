@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { ApiError, fetchJson } from '../api.ts';
 import type { Account, AccountSessionResponse } from '../types.ts';
 
 const router = useRouter();
-const mode = ref<'login' | 'register'>('register');
+const route = useRoute();
+const mode = ref<'login' | 'register'>('login');
 const account = ref<Account | null>(null);
 const loadingSession = ref(false);
 const submitting = ref(false);
@@ -64,7 +65,11 @@ async function submit() {
     });
     account.value = response.account;
     form.password = '';
-    await router.push('/projects');
+    const redirectTarget =
+      typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
+        ? route.query.redirect
+        : '/dashboard';
+    await router.push(redirectTarget);
   } catch (err) {
     const message = err instanceof ApiError ? err.message : String(err);
     errorText.value = `账号操作失败：${message}`;
@@ -76,6 +81,7 @@ async function submit() {
 async function logout() {
   await fetchJson<{ status: string }>('/api/accounts/logout', { method: 'POST' });
   account.value = null;
+  await router.push('/login');
 }
 
 onMounted(loadSession);
@@ -86,9 +92,10 @@ onMounted(loadSession);
     <section class="page-head account-head">
       <div>
         <p class="eyebrow">PRODUCT ACCOUNTS</p>
-        <h1>账号 / 登录与注册</h1>
+        <p class="eyebrow">AI DEV FACTORY · ACCESS ENTRY</p>
+        <h1>{{ mode === 'register' ? '注册账号' : '登录系统' }}</h1>
         <p class="muted">
-          账号+密码+昵称必填；手机号/邮箱可选。登录后每个项目归属本账号，跨账号访问返回404。
+          认证入口独立于工作台；登录成功后进入系统，右上角显示当前账户。账号+密码+昵称必填，手机号/邮箱可选；跨账号访问404。
         </p>
       </div>
     </section>
@@ -135,7 +142,7 @@ onMounted(loadSession);
       </section>
 
       <p class="muted account-note">
-        登录后项目 workspace 自动落在 {{ '<projects/{account}/{slug}>' }}，且只允许本账号团队修改；未登录只能看 legacy LAN registry。
+        登录后项目 workspace 自动落在 {{ '<projects/{account}/{slug}>' }}，且只允许本账号团队修改；未认证访问一律由入口页接管。
       </p>
     </template>
   </div>

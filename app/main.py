@@ -55,8 +55,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="AI Dev Factory v0.20",
-    version="0.20.0-dev",
+    title="AI Dev Factory v0.27-auth-entry",
+    version="0.27-auth-entry-dev",
     description="Local AI-native multi-agent development control plane bootstrap.",
     lifespan=lifespan,
 )

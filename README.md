@@ -1,4 +1,4 @@
-# AI Dev Factory v0.20.0-dev
+# AI Dev Factory v0.27-auth-entry-dev
 
 Local, runnable AI-native multi-agent development control plane staging prototype.
 Hermes Projects+Kanban remains the orchestration/human-gate source of truth; OpenHands is an optional execution backend and defaults off.
@@ -45,7 +45,7 @@ make verify-all
 
 ## Endpoints (v0.20 staging)
 
-- `GET /api/health` — version 0.20.0-dev, backend-aware SQLite/PostgreSQL health
+- `GET /api/health` — version 0.27-auth-entry-dev, backend-aware SQLite/PostgreSQL health
 - Projects: `GET/POST/DELETE /api/projects`, `GET /api/projects/{id}`
 - Features: `GET/POST /api/features`, `PATCH /api/features/{id}/status`
 - Feature→Task plan: `POST/GET /api/features/{id}/plan`; deterministic six-role draft, H1/H2 gates explicit, dispatch always not_dispatched (no Hermes task_id).

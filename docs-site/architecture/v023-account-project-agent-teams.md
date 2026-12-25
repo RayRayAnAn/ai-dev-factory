@@ -296,4 +296,15 @@ A账号登录→建项目“电商后台”+GitHub URL→docs00–08落盘→选
 - **Git record完整性**：`GitOperationsInfo.items` 类型补 `remote_url`，记录行显示 `remote=ssh://git@ssh.github.com:443/RayRayAnAn/ai-dev-factory.git`，与head前缀并排；vue-tsc由TS2339修复后build exit0。
 - **768 overflow修复**：`lifecycle-ui.css` 在 ≤1023px dashboard-columns单列，`.dashboard-columns > .card/.entity-card{min-width:0;overflow-x:hidden}`、pre `max-width100%+pre-wrap`。Playwright page-level判定375 body/html=375、768=768，`pageOverflowX=false`；此前Git tab 768 scrollWidth853超宽+85px。截图目录 `/private/tmp/v025-e2e-shots/{375,768}-{project-overview,tasks-tab,git-tab}.png`。
 
+## 25. v0.27 独立认证入口 + 右上角当前账户（代码+实测verified）
+
+- **路由门**：`frontend/src/router.ts` 每个非 `/login` 系统路由先请求 `GET /api/accounts/me`；未认证时返回 `/#/login?redirect={原目标}`，不再允许匿名进入项目 registry/workbench。`/login` 是唯一认证入口。
+- **系统壳分离**：`App.vue` 对 `/login` 渲染独立 `.auth-frame/.auth-topbar/.auth-main`，**无工作台sidebar/topbar/tabbar**；认证成功进入系统后渲染正常 shell，右上角 `.user-chip` 显示当前 `nickname + @username + 登出`，登出按钮真实调用 `/api/accounts/logout` 并回到入口。
+- **账号页**：`AccountView.vue` 默认模式改为 login，标题区分“登录系统/注册账号”；成功按 query `redirect` 或 `/dashboard` 进入系统，登出回 `/login`；ProjectsView 内嵌的“登录/注册”按钮全部移除，项目目录不再承担认证入口。
+- **版本对齐**：`APP_VERSION=0.27-auth-entry-dev`，README header/health version同步；前端新增 `auth-entry.css` 并 import after lifecycle-ui。
+- **构建/测试**：frontend build exit0；pytest **127 passed / 1 skipped / 8.09s**。
+- **真实浏览器 e2e（隔离8094 `/tmp/v025-e2e-20261224.db`，WebKit）**：匿名访问根页真实跳 `http://127.0.0.1:8094/#/login?redirect=/dashboard`；375/768 `.authFrame=true / .authTopbar=true / systemSideNavVisible=false`，login page overflowX=false。随后真实表单注册375、同账号登录768→ `/#/dashboard`，右上角 `.user-chip .user-nickname = 入口演示账号`；system overflow375=0、768=0；项目页 `projectsAuthButtonVisible=false`。
+- **证据截图**：`/private/tmp/v027-auth-shots/auth-login-375.png`、`auth-login-768.png`、`auth-system-375.png`、`auth-system-768.png`、`auth-projects-{375,768}.png`；DOM报告 `/private/tmp/v027-auth-shots/report.json`。
+- **诚实边界**：live8089静态dist与8094同资产；真实live账号未再注册验证。RoleTemplate MCP仍为空`mcp_unconfigured`，不影响后续新增MCP的模板编辑路径。
+
 

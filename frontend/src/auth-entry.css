@@ -1,0 +1,103 @@
+/* v0.27 — independent authentication entry + current-account shell */
+.auth-frame {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  min-height: 58px;
+  padding: clamp(.55rem, 1.5vw, .9rem) clamp(.65rem, 2vw, 1.4rem);
+  background: rgba(255, 253, 248, .88);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+
+.auth-kicker {
+  color: var(--accent);
+  font-size: .56rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  white-space: nowrap;
+}
+
+.auth-main {
+  width: min(760px, 100%);
+  margin-inline: auto;
+  padding: clamp(.8rem, 2.5vw, 1.6rem);
+}
+
+.auth-main .page-shell {
+  width: 100%;
+}
+
+.user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .28rem;
+  min-width: 0;
+  max-width: 18rem;
+  padding: .27rem .56rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 253, 248, .76);
+}
+
+.user-dot {
+  flex: none;
+  color: var(--accent);
+  font-size: .5rem;
+}
+
+.user-nickname {
+  overflow: hidden;
+  font-size: .68rem;
+  letter-spacing: -.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-handle {
+  overflow: hidden;
+  color: var(--accent);
+  font-size: .54rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip-logout {
+  flex: none;
+  border: 0;
+  padding: .12rem .26rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: .58rem;
+}
+
+.chip-logout:hover {
+  color: var(--accent);
+}
+
+@media (max-width: 767px) {
+  .auth-kicker,
+  .user-handle {
+    display: none;
+  }
+
+  .topbar-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .user-chip {
+    max-width: 8rem;
+  }
+}

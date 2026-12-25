@@ -51,6 +51,7 @@ type GitOperationsInfo = {
   status: string;
   count: number;
   items: { id: number; action: string; branch: string; result_status: string; head_sha?: string | null;
+           remote_url?: string | null;
            error_class?: string | null; created_at: string }[];
 };
 const gitOperations = ref<GitOperationsInfo | null>(null);
@@ -97,7 +98,7 @@ onMounted(async () => {
   } catch {
     templates.value = null;
   }
-  await Promise.all([loadFiles(''), loadGit(), loadTeam(), loadDocsTree(), loadFeaturePlans(), loadGitOperations()]);
+  await Promise.all([loadFiles(''), loadGit(), loadTeam(), loadDocsTree(), loadFeaturePlans(), loadDispatchLinksForProject(), loadGitOperations()]);
 });
 
 async function loadFiles(path = currentPath.value) {
@@ -344,6 +345,11 @@ async function loadFeaturePlans() {
       // no_plan/404 is shown as empty plan in the card
     }
   }));
+}
+
+async function loadDispatchLinksForProject() {
+  const features = store.features.filter((item) => item.project_id === projectId.value);
+  await Promise.all(features.map((feature) => loadDispatchLinks(feature)));
 }
 
 async function loadDispatchLinks(feature: Feature) {
@@ -776,6 +782,7 @@ function fileSize(bytes: number) {
             <li v-for="op in gitOperations.items" :key="`g-${op.id}`" class="list-row">
               <strong>#{{ op.id }} {{ op.action }} · {{ op.result_status }}</strong>
               <span class="muted mono">{{ op.branch }} · head={{ (op.head_sha ?? '').slice(0, 12) || '—' }} · {{ op.created_at }}</span>
+              <span class="muted mono">remote={{ op.remote_url ?? '无remote' }}</span>
             </li>
           </ul>
         </template>

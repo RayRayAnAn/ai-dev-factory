@@ -71,7 +71,7 @@ function payloadText(event: ExecutionEvent) {
     <div>
       <p class="kicker">EXECUTION ADAPTER</p>
       <h1>执行适配器 / Chat SSE / 只读 Terminal</h1>
-      <p>默认 Hermes 只链接真实 Kanban task_id；OpenHands REST适配为opt-in且默认关闭。没有真实任务/密钥时不会伪造会话；Chat直接代理本机模型，Terminal只读allowlist。</p>
+
     </div>
   </section>
 
@@ -134,7 +134,7 @@ function payloadText(event: ExecutionEvent) {
         <p v-if="loadingSessions" class="muted">读取会话…</p>
         <div v-else-if="!sessions.length" class="empty-state">
           <strong>没有执行会话</strong>
-          <p>默认 Hermes backend 只包装真实 Kanban task_id；当前 board tasks=0，所以不创建伪会话。OpenHands 也因 opt-in关闭/无 session key 保持不可用。</p>
+          <p class="muted">暂无真实会话。</p>
         </div>
         <div v-else class="session-list">
           <button

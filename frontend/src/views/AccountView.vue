@@ -91,12 +91,10 @@ onMounted(loadSession);
   <div class="page-shell">
     <section class="page-head account-head">
       <div>
-        <p class="eyebrow">PRODUCT ACCOUNTS</p>
+
         <p class="eyebrow">AI DEV FACTORY · ACCESS ENTRY</p>
         <h1>{{ mode === 'register' ? '注册账号' : '登录系统' }}</h1>
-        <p class="muted">
-          认证入口独立于工作台；登录成功后进入系统，右上角显示当前账户。账号+密码+昵称必填，手机号/邮箱可选；跨账号访问404。
-        </p>
+        <p class="muted">登录后进入工作台；项目仅本账号可见。</p>
       </div>
     </section>
 

@@ -497,7 +497,7 @@ function fileSize(bytes: number) {
   <section class="page-head">
     <div>
       <RouterLink to="/projects" class="btn btn-ghost">← 项目列表</RouterLink>
-      <p class="kicker">PROJECT IDE · PROTOTYPE</p>
+      <p class="kicker">PROJECT IDE</p>
       <h1>{{ project?.name ?? '项目工作台' }}</h1>
       <p class="mono">{{ project?.workspace_root ?? '读取中' }} · board {{ project?.board_slug ?? '未接线（P2）' }}</p>
     </div>
@@ -530,7 +530,7 @@ function fileSize(bytes: number) {
         <article class="card stat-card"><strong>{{ projectFeatures.length }}</strong><span>Feature backlog</span></article>
         <article class="card stat-card"><strong>{{ team?.member_count ?? 0 }}</strong><span>项目Agent团队（leader已登记）</span></article>
       </section>
-      <p class="muted">原型边界：Code当前只读，编辑器/保存P1接入；团队leader与真派发P2/P4；Chat项目上下文P5。</p>
+
       <div class="filter-row wrap">
         <button class="btn btn-ghost" type="button" @click="archiveProject">Archive 项目（默认可恢复）</button>
         <button class="btn btn-ghost danger" type="button" @click="hardDeleteProject">硬删项目（typed slug → Hermes cascade）</button>
@@ -565,7 +565,7 @@ function fileSize(bytes: number) {
       </article>
       <article class="card">
         <header class="card-head"><h3>IDE 编辑器（P1）</h3><small>{{ selectedFile || '先选文件' }}</small></header>
-        <p v-if="!selectedFile" class="muted">点击左侧文件加载内容后可编辑并保存；路径闸门与敏感403在写入时生效。</p>
+        <p v-if="!selectedFile" class="muted">选择文件后可编辑保存。</p>
         <template v-else>
           <textarea
             v-model="editorContent"
@@ -590,7 +590,7 @@ function fileSize(bytes: number) {
   <template v-if="tab === 'docs'">
     <article class="card">
       <header class="card-head"><h3>项目文档目录 · 00–08</h3><small>{{ docsTree?.file_count ?? projectDocs.length }}份</small></header>
-      <p class="muted">P3已接：把 templates/lifecycle 38份模板落盘到项目 `docs/00–08`；DB registry仍走全局审批发布。</p>
+
       <div class="filter-row">
         <button class="btn btn-primary" type="button" :disabled="docsLoading" @click="bootstrapDocs">
           {{ docsLoading ? '处理中…' : '初始化/补齐项目文档目录（38模板）' }}
@@ -631,7 +631,7 @@ function fileSize(bytes: number) {
   <template v-if="tab === 'team'">
     <article class="card">
       <header class="card-head"><h3>项目 Agent 团队</h3><span class="pill-badge status-dot" :class="team?.member_count ? 'badge-ok' : 'badge-warn'">{{ team?.member_count ?? 0 }}人 · P2 registry/profiles</span></header>
-      <p class="muted">角色：commander(leader)/dev-ray/product-manager/dev-master/test-master/code-reviewer/ci-runner；leader只登记协调，不自动 unblock H1/H2/T7。</p>
+
       <template v-if="team?.member_count">
         <ul class="list-stack">
           <li v-for="member in team.members" :key="`m-${member.id}`" class="list-row">
@@ -668,7 +668,7 @@ function fileSize(bytes: number) {
   <template v-if="tab === 'tasks'">
     <article class="card">
       <header class="card-head"><h3>Feature backlog + 七角色生命周期</h3><small>{{ projectFeatures.length }}条 · 本项目团队 Agent</small></header>
-      <p class="muted">顺序：review → 人工确认生成六角色计划(H0) → H1需求批准 → H2任务拆解批准 → dispatch-real 按真实 Hermes namespace 建 T1–T7 卡。无 namespace 会如实 profile_binding fail，不伪造 task_id/running。</p>
+
       <div class="filter-row">
         <label for="gate-reviewer" class="muted">人工审批人 nickname</label>
         <input id="gate-reviewer" v-model="gateReviewer" class="field-input" placeholder="owner-ray / 账号nickname" aria-label="人工审批人 nickname" />
@@ -760,7 +760,7 @@ function fileSize(bytes: number) {
 
       <article class="card">
         <header class="card-head"><h3>C3 Git 真实记录操作</h3><small>{{ gitOperations?.count ?? 0 }}条 DB record</small></header>
-        <p class="muted">init/fetch/pull 只在本项目 safe-root 执行；每步写 gitoperation(action/branch/remote/head_sha/result)。权限走项目 ACL，跨账号404。</p>
+
         <div class="filter-row wrap">
           <select v-model="gitOperation" aria-label="Git操作类型">
             <option value="init">init</option>

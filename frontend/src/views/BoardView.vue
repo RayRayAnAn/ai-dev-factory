@@ -57,7 +57,7 @@ function taskMeta(task: ProjectionTask) {
     <div>
       <p class="kicker">BOARD PROJECTION · READ ONLY</p>
       <h1>Hermes Kanban 投影</h1>
-      <p>Needs you / Working / Idle / Resolved 映射自 Hermes tasks；本页无写接口，不接管 H1/H2/T7 人工闸门。</p>
+
     </div>
   </section>
 
@@ -77,13 +77,13 @@ function taskMeta(task: ProjectionTask) {
 
   <section v-if="!store.projection" class="empty-state">
     <strong>正在读取 Hermes Kanban DB</strong>
-    <p>尚未拿到投影结果；不会提前宣称已连接，也不会伪造任务。</p>
+    <p class="muted">投影读取中。</p>
   </section>
 
   <section v-else-if="!hasAnyTasks" class="empty-state">
     <strong>{{ store.projection.status === 'connected_empty' ? '已连接真实 Hermes DB，但当前没有任务' : '投影不可用，不能伪造任务' }}</strong>
-    <p v-if="store.projection.status === 'connected_empty'">Hermes DB 可读且 schema 正常，tasks=0。这里明确保留空态，不编造卡片。</p>
-    <p v-else>{{ store.projection.reason ?? '适配器不可用或 schema 不匹配；此处不留任何虚构任务。' }}</p>
+
+    <p class="muted">{{ store.projection.reason ?? '适配器不可用。' }}</p>
     <RouterLink to="/execution" class="btn btn-ghost">查看执行适配器配置</RouterLink>
   </section>
 

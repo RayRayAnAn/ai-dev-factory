@@ -98,11 +98,8 @@ onMounted(async () => {
     <section class="page-head template-head">
       <p class="eyebrow">ROLE TEMPLATES</p>
       <h1>角色模板卡片</h1>
-      <p class="muted">
-        Skills/Tools/MCP 与使用计数；编辑只影响本账号后续新建 agent，版本号显式递增。
-      </p>
-      <RouterLink v-if="!account" to="/login" class="btn btn-primary">先登录再编辑 →</RouterLink>
-      <span v-else class="badge badge-ok">账号 {{ account.nickname }} · 计数已按本账号过滤</span>
+      <p class="muted">Skills/Tools/MCP 可编辑；新 Agent 读取最新版本。</p>
+      <span v-if="account" class="badge badge-ok">账号 {{ account.nickname }} · 计数已按本账号过滤</span>
     </section>
 
     <p v-if="errorText" class="alert-card">{{ errorText }}</p>

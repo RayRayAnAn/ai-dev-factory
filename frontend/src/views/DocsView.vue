@@ -148,7 +148,7 @@ function toggleDoc(docId: number) {
     <div>
       <p class="kicker">DOCUMENT LIFECYCLE</p>
       <h1>文档 registry</h1>
-      <p>00立项 → 08经验模板；metadata/version/review/publish均落 SQLite，Git-backed path字段保留但不伪造推送。</p>
+
     </div>
   </section>
 
@@ -193,7 +193,7 @@ function toggleDoc(docId: number) {
 
   <section v-if="!filteredDocs.length" class="empty-state">
     <strong>当前项目还没有文档</strong>
-    <p>文档按00–08阶段挂台账；没有内容时页面留空，不生成虚构 lifecycle 记录。</p>
+
     <button class="btn btn-primary" type="button" @click="formOpen = true">＋ 新建文档</button>
   </section>
 

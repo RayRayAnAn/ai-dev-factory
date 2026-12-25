@@ -191,7 +191,7 @@ function tone(feature: Feature) {
     <div>
       <p class="kicker">FEATURE BACKLOG</p>
       <h1>Feature backlog</h1>
-      <p>待审查 → 待派发 → 开发中；状态真实落 SQLite。生成六角色任务计划会显式标 H1/H2 人工闸门；dispatch=not_dispatched，不写 Hermes Kanban。</p>
+
     </div>
   </section>
 
@@ -236,7 +236,7 @@ function tone(feature: Feature) {
 
   <section v-if="!filteredFeatures.length" class="empty-state">
     <strong>当前项目没有 Feature</strong>
-    <p>先登记 backlog；可生成六角色计划草案，但 H1/H2 人工确认与 Hermes 接线前不派发、不伪造 task_id。</p>
+    <p class="muted">暂无 Feature。</p>
     <button class="btn btn-primary" type="button" @click="formOpen = true">＋ 新建 Feature</button>
   </section>
 

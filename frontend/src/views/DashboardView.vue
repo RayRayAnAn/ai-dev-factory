@@ -124,7 +124,7 @@ const cronTone = computed(() => {
     <div>
       <p class="kicker">LOCAL CONTROL PLANE</p>
       <h1>本地控制面总览</h1>
-      <p>项目、文档、Feature与Hermes Kanban 投影的统一入口。数据来自本机 API，未接入的适配器会明确标注。</p>
+
     </div>
   </section>
 
@@ -132,7 +132,7 @@ const cronTone = computed(() => {
     <article class="panel hero-copy">
       <p class="eyebrow">AI-NATIVE FACTORY</p>
       <h2>从需求到审查，一条真实可验收的开发控制面。</h2>
-      <p>Hermes Projects/Kanban仍是编排与人工闸门主事实源；OpenHands只作为可选执行层，默认关闭。页面不伪造任务、覆盖率或CI结论。</p>
+
       <div class="hero-actions">
         <RouterLink to="/projects" class="btn btn-primary">进入项目 registry</RouterLink>
         <RouterLink to="/board" class="btn btn-ghost">查看 Board 投影</RouterLink>
@@ -183,11 +183,7 @@ const cronTone = computed(() => {
           <div><dt>任务总数</dt><dd>{{ store.projection?.counts.total ?? 0 }}</dd></div>
           <div><dt>需要你</dt><dd>{{ store.projection?.counts.needs_you ?? 0 }} · blocked/H闸门</dd></div>
         </dl>
-        <p class="muted">
-          {{ store.projection?.status === 'connected_empty'
-            ? '已连接真实 Hermes DB，但当前 board 没有任务；不伪造卡片。'
-            : '投影只读 Hermes tasks，不复制 Projects 表，也不允许 UI 改写闸门。' }}
-        </p>
+
       </article>
 
       <article class="card">
@@ -201,7 +197,7 @@ const cronTone = computed(() => {
           <div><dt>OpenHands opt-in</dt><dd>{{ store.executionConfig?.openhands.enabled_for_execution ? '开启' : '关闭（默认）' }}</dd></div>
           <div><dt>会话密钥</dt><dd>{{ store.executionConfig?.openhands.session_key_configured ? '已配置（不回显）' : '未配置 → 不可创建外部会话' }}</dd></div>
         </dl>
-        <p class="muted">Hermes只链接真实 Kanban card；OpenHands仅 REST 可选适配，不改其后端源码。</p>
+
       </article>
     </div>
 
@@ -221,7 +217,7 @@ const cronTone = computed(() => {
         <div><dt>计划条数</dt><dd>{{ cronPlan?.count ?? 0 }}</dd></div>
         <div><dt>Runner</dt><dd>{{ cronPlan?.runner_enabled ? '启用' : '未启用（只解析）' }}</dd></div>
       </dl>
-      <p class="muted">HMAC校验通过前不读payload；只存安全元数据。Cron仅解析 .cronjobs.yaml，不在本机调度执行。</p>
+
     </article>
 
     <article class="card registry-card">
@@ -236,7 +232,7 @@ const cronTone = computed(() => {
         <div><dt>Agent 模板</dt><dd>{{ agentTemplates?.count ?? 0 }} · 六角色</dd></div>
         <div><dt>Spawn supported</dt><dd>{{ agentTemplates?.spawn_supported ? '是' : '否（不伪建 worker）' }}</dd></div>
       </dl>
-      <p class="muted">模型测试仅允许 loopback/RFC1918；密钥只报告presence不回显。Agent模板不冒充 Hermes profile/gateway。</p>
+
     </article>
   </section>
 </template>

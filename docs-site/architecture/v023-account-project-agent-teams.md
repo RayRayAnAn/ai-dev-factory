@@ -307,4 +307,14 @@ A账号登录→建项目“电商后台”+GitHub URL→docs00–08落盘→选
 - **证据截图**：`/private/tmp/v027-auth-shots/auth-login-375.png`、`auth-login-768.png`、`auth-system-375.png`、`auth-system-768.png`、`auth-projects-{375,768}.png`；DOM报告 `/private/tmp/v027-auth-shots/report.json`。
 - **诚实边界**：live8089静态dist与8094同资产；真实live账号未再注册验证。RoleTemplate MCP仍为空`mcp_unconfigured`，不影响后续新增MCP的模板编辑路径。
 
+## 26. v0.27 UI 描述性文案精简（代码+实测verified）
+
+- **范围**：Dashboard/ProjectIde/Projects/Account/Agents/RoleTemplates/Board/Features/Execution/Docs 十个视图共30处静态说明段落删除或压缩；`class="muted"|<p>` 静态句计数 **33→15**，剩余均为动态 status/count/error/gate/provision 证据。
+- **登录入口**：删除重复 `PRODUCT ACCOUNTS` eyebrow；说明句由长段压缩为 **“登录后进入工作台；项目仅本账号可见。”**
+- **Projects/RoleTemplates**：移除页内登录/注册按钮与重复账号 span，仅保留当前账号chip；RoleTemplates 说明压缩为 **“Skills/Tools/MCP 可编辑；新 Agent 读取最新版本。”**
+- **Project IDE**：删除原型边界/P3/P2角色/派发顺序/Git ACL静态长句，保留 `team.reason/provisioningMessage/dispatch-links/gitoperation` 动态证据。
+- **Board orphan修复**：删除静态说明后 `<p v-else>` 失去相邻条件，build真实报 `v-else/v-else-if has no adjacent v-if`；改为无条件动态 reason 后 build exit0，并清理新增行 trailing whitespace（`git diff --check=0`）。
+- **构建/测试**：frontend build exit0，70 modules **JS215.88kB/CSS34.88kB**（较v027 auth 220.25kB减少4.37kB）；pytest **127 passed /1 skipped/7.23s**。
+- **真实WebKit e2e（隔离8094，trim后dist `index-Dg5DVYn6.js`）**：375/768 login→注册/登录→dashboard/projects；login/system/projects `overflowX=false`，body/html=375/768，`.authFrame=true / sideNav=false`；右上角chip nickname `入口演示账号`；项目页 `projectsAuthButtonVisible=false`。
+- **证据截图**：`/private/tmp/v027-auth-shots/auth-login-{375,768}.png`、`auth-system-{375,768}.png`、`auth-projects-{375,768}.png`；DOM报告 `report.json`。
 

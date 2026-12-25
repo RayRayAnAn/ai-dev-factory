@@ -86,10 +86,9 @@ function workspaceLabel(project: Project) {
     <div>
       <p class="kicker">PROJECT REGISTRY</p>
       <h1>项目 registry</h1>
-      <p>真实 workspace 路径、repo owner/name 与默认分支；CRUD持久化在 SQLite，空值明确标注。</p>
+
       <div class="account-row">
-        <span>{{ account ? `账号：${account.nickname}` : '未登录 · 只能看 legacy LAN registry' }}</span>
-        <span v-if="account" class="pill-badge badge-neutral">当前账号 · {{ account.nickname }}</span>
+        <span class="pill-badge badge-neutral">{{ account ? `账号 · ${account.nickname}` : '未登录' }}</span>
       </div>
     </div>
   </section>
@@ -129,7 +128,7 @@ function workspaceLabel(project: Project) {
 
   <section v-else-if="!store.projects.length" class="empty-state">
     <strong>还没有项目</strong>
-    <p>先建一个项目 registry，才能挂文档、Feature和真实 workspace files。没有 Hermes board 时不会伪造任务。</p>
+
     <button class="btn btn-primary" type="button" @click="formOpen = true">＋ 新建项目</button>
   </section>
 

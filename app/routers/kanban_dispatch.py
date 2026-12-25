@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from app.db import get_session
-from app.models import Feature, FeatureHistory, FeatureTaskDraft, KanbanTaskLink, Project, engine
+from app.models import AgentProfile, Feature, FeatureHistory, FeatureTaskDraft, KanbanTaskLink, Project, engine
 from app.routers.features import gate_decisions
 
 router = APIRouter(prefix="/api/features", tags=["kanban-dispatch"])
@@ -82,6 +82,21 @@ def _latest_plan(session: Session, feature_id: int) -> tuple[str, list[FeatureTa
     )
 
 
+def _role_profiles(session: Session, project_id: int) -> dict[str, str]:
+    agents = session.exec(
+        select(AgentProfile).where(
+            AgentProfile.project_id == project_id,
+            AgentProfile.hermes_profile != None,  # noqa: E711 — only provisioned namespaces
+        )
+    ).all()
+    mapping: dict[str, str] = {}
+    for agent in sorted(agents, key=lambda item: (not item.leader_flag, item.id or 0)):
+        role = agent.role_code or agent.template_code
+        if role and role not in mapping:
+            mapping[role] = str(agent.hermes_profile)
+    return mapping
+
+
 def _parse_task_id(stdout: str) -> Optional[str]:
     try:
         value = json.loads(stdout)
@@ -116,6 +131,18 @@ def dispatch_real(feature_id: int, session: Session = Depends(get_session)):
     if "H1" not in decisions or "H2" not in decisions:
         raise HTTPException(status_code=409, detail="human_gates_pending")
 
+    assignees = _role_profiles(session, project.id)
+    missing_roles = sorted({row.role_code for row in rows if not assignees.get(row.role_code)})
+    if missing_roles:
+        return {
+            "status": "dispatch_failed",
+            "feature_id": feature_id,
+            "stage": "profile_binding",
+            "reason": f"角色未真实provision Hermes namespace：{missing_roles}",
+            "dispatch": {"state": "not_dispatched", "reason": "role_profiles_not_provisioned"},
+            "missing_roles": missing_roles,
+        }
+
     ensured = _ensure_board(project)
     if ensured["status"] != "ok":
         return {
@@ -132,6 +159,7 @@ def dispatch_real(feature_id: int, session: Session = Depends(get_session)):
     created: list[dict[str, Any]] = []
     parent_id: Optional[str] = None
     for row in rows:
+        assignee = assignees.get(row.role_code)
         body_parts = [f"role={row.role_code}", f"plan_key={row.plan_key}"]
         try:
             criteria = json.loads(row.acceptance_criteria_json)
@@ -142,7 +170,7 @@ def dispatch_real(feature_id: int, session: Session = Depends(get_session)):
         args = [
             "kanban", "--board", slug, "create",
             f"{row.title} [{row.role_code}]",
-            "--assignee", row.role_code,
+            "--assignee", assignee,
             "--project", slug,
             "--body", "\n".join(body_parts),
             "--idempotency-key", f"{row.plan_key}-{row.role_code}",
@@ -163,6 +191,7 @@ def dispatch_real(feature_id: int, session: Session = Depends(get_session)):
             feature_id=feature_id,
             plan_key=row.plan_key,
             role_code=row.role_code,
+            assignee_profile=assignee,
             hermes_task_id=task_id,
             board_slug=slug,
             title=row.title,
@@ -199,6 +228,7 @@ def dispatch_real(feature_id: int, session: Session = Depends(get_session)):
         "created": created,
         "spawn_note": "卡已真建；worker需对应 Hermes profile+gateway存在才会spawn，否则卡在idle/ready不自动跑。",
         "dispatch": {"state": "dispatched_real" if all_ok else "not_dispatched", "reason": None if all_ok else "partial"},
+        "profile_binding": {"state": "bound", "assignees": assignees},
     }
 
 
@@ -214,6 +244,7 @@ def dispatch_links(feature_id: int):
             "feature_id": row.feature_id,
             "plan_key": row.plan_key,
             "role_code": row.role_code,
+            "assignee_profile": row.assignee_profile,
             "hermes_task_id": row.hermes_task_id,
             "board_slug": row.board_slug,
             "title": row.title,

@@ -40,7 +40,7 @@ def upgrade() -> None:
 
     with op.batch_alter_table('agentprofile', schema=None) as batch_op:
         batch_op.add_column(sa.Column('project_id', sa.Integer(), nullable=True))
-        batch_op.add_column(sa.Column('leader_flag', sa.Boolean(), nullable=False, server_default=sa.text('0')))
+        batch_op.add_column(sa.Column('leader_flag', sa.Boolean(), nullable=False, server_default=sa.text('false')))
         batch_op.add_column(sa.Column('role_code', sqlmodel.sql.sqltypes.AutoString(), nullable=True))
         batch_op.create_index(batch_op.f('ix_agentprofile_project_id'), ['project_id'], unique=False)
 

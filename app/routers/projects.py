@@ -29,6 +29,7 @@ from app.models import (
     ProjectUpdate,
     TaskArtifact,
 )
+from app.hermes_lifecycle import remove_project_hermes_state
 from app.routers.project_docs import copy_lifecycle_into_root
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
@@ -232,6 +233,8 @@ def delete_project(
     if not root.is_relative_to(base) or root == base:
         raise HTTPException(status_code=403, detail="delete_outside_project_base")
 
+    hermes_cascade = remove_project_hermes_state(session, project_id)
+
     removed_workspace = False
     if root.is_dir():
         shutil.rmtree(root)
@@ -279,8 +282,5 @@ def delete_project(
         "workspace_root": str(root),
         "removed_workspace_files": removed_workspace,
         "db_deleted_counts": counts,
-        "hermes_cascade": {
-            "state": "not_provisioned",
-            "reason": "本项目 registry 尚未真实创建 Hermes profile/board；不伪报外部删除成功",
-        },
+        "hermes_cascade": hermes_cascade,
     }

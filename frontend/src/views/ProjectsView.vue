@@ -106,7 +106,7 @@ function workspaceLabel(project: Project) {
           <label class="field"><span>slug *</span><input v-model="form.slug" placeholder="ai-dev-factory" /></label>
           <label v-if="!account" class="field"><span>workspace root *</span><input v-model="form.workspace_root" placeholder="/Users/user-ray/projects/ai-dev-factory" /></label>
           <p v-else class="field-note">登录账号目录自动：projects/{{ '<account>' }}/{{ form.slug || '<slug>' }} + 38 lifecycle docs</p>
-          <label class="field"><span>默认分支</span><input v-model="form.default_branch" placeholder="main" /></label>
+          <label class="field"><span>默认分支</span><select v-model="form.default_branch"><option value="main">main</option><option value="master">master</option></select></label>
           <label class="field"><span>repo owner</span><input v-model="form.repo_owner" placeholder="RayRayAnAn（可留空）" /></label>
           <label class="field"><span>repo name</span><input v-model="form.repo_name" placeholder="ai-dev-factory（可留空）" /></label>
         </div>

@@ -147,6 +147,7 @@ class KanbanTaskLink(SQLModel, table=True):
     plan_key: str = Field(index=True)  # feature-{id}-vN
     role_code: str
     hermes_task_id: str = Field(index=True, unique=True)  # written only after verified CLI create
+    assignee_profile: Optional[str] = None  # actual Hermes namespace assigned; role_code alone cannot spawn
     board_slug: Optional[str] = None
     title: str = ""
     created_at: datetime = Field(default_factory=utcnow)
@@ -480,6 +481,29 @@ class ProjectChatMessage(SQLModel, table=True):
     session_id: Optional[str] = Field(default=None, index=True)  # CLI usage-file session id for resume
     role: str = "user"
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class GitOperation(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: int = Field(index=True)
+    actor_account_id: Optional[int] = Field(default=None, index=True)  # owner performing fetch/pull
+    action: str  # init/fetch/pull/status/log/diff (write actions are recorded)
+    branch: str = "main"
+    remote_url: Optional[str] = None  # SSH443 URL without embedded credentials
+    result_status: str = "failed"  # ok/failed/timeout/no_git/unavailable
+    head_sha: Optional[str] = None  # verified rev-parse after successful fetch/pull
+    output_summary: str = ""  # capped CLI stdout evidence; never token/secret dump
+    error_class: Optional[str] = None
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class ProjectAccess(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: int = Field(index=True)
+    agent_profile_code: str = Field(index=True)  # roster code, not Hermes namespace
+    write_scope: str = "project"  # project|none; owner account remains the hard boundary
+    created_at: datetime = Field(default_factory=utcnow)
+
 
 
 def init_db() -> None:

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import ProjectChatPane from '../components/ProjectChatPane.vue';
 import TerminalDrawer from '../components/TerminalDrawer.vue';
 import { fetchJson } from '../api.ts';
@@ -22,6 +23,7 @@ type IdeTab = 'overview' | 'code' | 'docs' | 'team' | 'tasks' | 'chat' | 'git' |
 const tab = ref<IdeTab>('overview');
 
 const store = useAppStore();
+const router = useRouter();
 const project = ref<Project | null>(null);
 const listing = ref<WorkspaceListing | null>(null);
 const currentPath = ref('');
@@ -31,6 +33,27 @@ const editorContent = ref('');
 const saveMessage = ref('');
 const gitAction = ref<'status' | 'log' | 'diff'>('status');
 const gitResult = ref<GitResult | null>(null);
+type GitOpAction = 'init' | 'fetch' | 'pull';
+const gitOperation = ref<GitOpAction>('fetch');
+const gitBranch = ref('main');
+const gitOperationLoading = ref(false);
+type GitOperationResult = {
+  status: string;
+  action?: string;
+  record_id?: number;
+  head_sha?: string | null;
+  remote_url?: string | null;
+  error_class?: string | null;
+  reason?: string;
+};
+const gitOperationResult = ref<GitOperationResult | null>(null);
+type GitOperationsInfo = {
+  status: string;
+  count: number;
+  items: { id: number; action: string; branch: string; result_status: string; head_sha?: string | null;
+           error_class?: string | null; created_at: string }[];
+};
+const gitOperations = ref<GitOperationsInfo | null>(null);
 const templates = ref<AgentTemplatesResponse | null>(null);
 const team = ref<ProjectTeamResponse | null>(null);
 const docsTree = ref<ProjectDocsTreeResponse | null>(null);
@@ -40,6 +63,21 @@ const teamLoading = ref(false);
 const provisionLoading = ref(false);
 const provisioningMessage = ref('');
 const dispatchLoadingId = ref<number | null>(null);
+const gateReviewer = ref('owner-ray');
+type PlanInfo = {
+  status: string;
+  plan_key?: string;
+  task_count?: number;
+  human_gates?: { code: string; label: string; state: string }[];
+};
+const featurePlans = ref<Record<string, PlanInfo>>({});
+const planActionKey = ref('');
+type DispatchLinksInfo = {
+  status: string;
+  count: number;
+  items: { task_id?: string; hermes_task_id: string; role_code: string; assignee_profile?: string }[];
+};
+const featureLinks = ref<Record<string, DispatchLinksInfo>>({});
 const message = ref('');
 const loadingFiles = ref(false);
 const loadingGit = ref(false);
@@ -50,6 +88,7 @@ onMounted(async () => {
   if (!store.features.length) await store.loadFeatures(true);
   try {
     project.value = await fetchJson<Project>(`/api/projects/${projectId.value}`);
+    gitBranch.value = project.value.default_branch ?? 'main';
   } catch (err) {
     message.value = `项目读取失败：${(err as Error).message}`;
   }
@@ -58,7 +97,7 @@ onMounted(async () => {
   } catch {
     templates.value = null;
   }
-  await Promise.all([loadFiles(''), loadGit(), loadTeam(), loadDocsTree()]);
+  await Promise.all([loadFiles(''), loadGit(), loadTeam(), loadDocsTree(), loadFeaturePlans(), loadGitOperations()]);
 });
 
 async function loadFiles(path = currentPath.value) {
@@ -98,6 +137,36 @@ async function loadGit() {
     message.value = `Git读取失败：${(err as Error).message}`;
   } finally {
     loadingGit.value = false;
+  }
+}
+
+async function loadGitOperations() {
+  try {
+    const query = new URLSearchParams({ project_id: String(projectId.value), limit: '20' });
+    gitOperations.value = await fetchJson<GitOperationsInfo>(`/api/workspace/git-operations?${query.toString()}`);
+  } catch {
+    gitOperations.value = null;
+  }
+}
+
+async function runGitOperation() {
+  if (gitOperationLoading.value) return;
+  gitOperationLoading.value = true;
+  try {
+    const query = new URLSearchParams({ project_id: String(projectId.value) });
+    const body = await fetchJson<GitOperationResult>(`/api/workspace/git-operation?${query.toString()}`, {
+      method: 'POST',
+      body: JSON.stringify({ action: gitOperation.value, branch: gitBranch.value.trim() || 'main' }),
+    });
+    gitOperationResult.value = body;
+    message.value = body.status === 'ok'
+      ? `${body.action} 真实执行成功 · record=${body.record_id ?? '—'} · head=${(body.head_sha ?? '').slice(0, 12) || '—'}`
+      : `${body.action} 未成功：${body.status} · ${body.error_class ?? body.reason ?? ''}`;
+    await Promise.all([loadGitOperations(), loadFiles(currentPath.value)]);
+  } catch (err) {
+    message.value = `Git操作失败：${(err as Error).message}`;
+  } finally {
+    gitOperationLoading.value = false;
   }
 }
 
@@ -174,6 +243,65 @@ async function provisionProfiles() {
   }
 }
 
+async function archiveProject() {
+  if (!project.value) return;
+  try {
+    const body = await fetchJson<{ deleted?: number; status?: string }>(`/api/projects/${projectId.value}`, { method: 'DELETE' });
+    message.value = `项目已 archive（可恢复）：${body.status ?? body.deleted ?? 'archived'}`;
+    await store.loadProjects(true);
+    router.push('/projects');
+  } catch (err) {
+    message.value = `archive失败：${(err as Error).message}`;
+  }
+}
+
+async function hardDeleteProject() {
+  if (!project.value) return;
+  const slug = project.value.slug;
+  const typed = window.prompt(`硬删项目：输入完整 slug「${slug}」确认。将按顺序 reassign/stop 卡→删 Hermes profiles→board rm --delete→workspace safe-root→DB cascade。`);
+  if (!typed || typed.trim().toLowerCase() !== slug) {
+    message.value = '项目硬删取消：确认 slug 不一致';
+    return;
+  }
+  try {
+    const query = new URLSearchParams({ hard: 'true', confirm: slug });
+    const body = await fetchJson<{
+      status?: string; deleted?: number; removed_workspace_files?: boolean;
+      db_deleted_counts?: Record<string, number>;
+      hermes_cascade?: { state?: string; namespace_count?: number; board_removal?: { state?: string }; task_reassignments?: unknown[] };
+    }>(`/api/projects/${projectId.value}?${query.toString()}`, { method: 'DELETE' });
+    const cascade = body.hermes_cascade;
+    message.value = `项目硬删完成：${body.status ?? 'hard_deleted'} · workspace=${body.removed_workspace_files ? '已删' : '未删'} · profiles=${cascade?.namespace_count ?? 0}·${cascade?.state ?? '—'} · board=${cascade?.board_removal?.state ?? '—'} · DB=${JSON.stringify(body.db_deleted_counts ?? {})}`;
+    await store.loadProjects(true);
+    router.push('/projects');
+  } catch (err) {
+    message.value = `项目硬删失败：${(err as Error).message}`;
+  }
+}
+
+async function hardDeleteAgent(member: { id?: number; code: string; leader_flag?: boolean }) {
+  if (!member.id || member.leader_flag) return;
+  const typed = window.prompt(`硬删团队 Agent：输入完整 code「${member.code}」确认；会先 reassign 本项目卡并删 Hermes profile。`);
+  if (!typed || typed.trim() !== member.code) {
+    message.value = '团队硬删取消：确认 code 不一致';
+    return;
+  }
+  teamLoading.value = true;
+  try {
+    const query = new URLSearchParams({ confirm: member.code });
+    const body = await fetchJson<{ status: string; hermes_profile?: string; db_deleted_counts?: Record<string, number> }>(
+      `/api/projects/${projectId.value}/agents/${member.id}?${query.toString()}`,
+      { method: 'DELETE' },
+    );
+    message.value = `团队 Agent 硬删完成：${body.status} · profile=${body.hermes_profile ?? '未provision'} · DB=${JSON.stringify(body.db_deleted_counts ?? {})}`;
+    await loadTeam();
+  } catch (err) {
+    message.value = `团队 Agent 硬删失败：${(err as Error).message}`;
+  } finally {
+    teamLoading.value = false;
+  }
+}
+
 async function loadDocsTree() {
   docsLoading.value = true;
   try {
@@ -206,19 +334,124 @@ async function bootstrapDocs() {
   }
 }
 
+async function loadFeaturePlans() {
+  const features = store.features.filter((item) => item.project_id === projectId.value);
+  await Promise.all(features.map(async (feature) => {
+    try {
+      const body = await fetchJson<PlanInfo>(`/api/features/${feature.id}/plan`);
+      featurePlans.value[String(feature.id)] = body;
+    } catch {
+      // no_plan/404 is shown as empty plan in the card
+    }
+  }));
+}
+
+async function loadDispatchLinks(feature: Feature) {
+  try {
+    const body = await fetchJson<DispatchLinksInfo>(`/api/features/${feature.id}/dispatch-links`);
+    featureLinks.value[String(feature.id)] = body;
+  } catch {
+    // keep prior state; never invent task IDs
+  }
+}
+
+async function refreshFeatureSurfaces(feature: Feature) {
+  await store.loadFeatures(true);
+  await Promise.all([loadFeaturePlans(), loadDispatchLinks(feature)]);
+}
+
+async function generatePlan(feature: Feature) {
+  const reviewer = gateReviewer.value.trim();
+  if (!reviewer) { message.value = '人工审批人不能为空'; return; }
+  const key = `${feature.id}:plan`;
+  planActionKey.value = key;
+  try {
+    const body = await fetchJson<{ status: string; plan_key?: string; task_count?: number }>(
+      `/api/features/${feature.id}/plan`,
+      { method: 'POST', body: JSON.stringify({ approved_by_human: true, reviewer_name: reviewer }) },
+    );
+    message.value = body.status === 'plan_created'
+      ? `计划已生成 ${body.plan_key} · ${body.task_count ?? 0}张六角色任务；仍需人工批 H1+H2`
+      : `计划未生成：${body.status}`;
+    await refreshFeatureSurfaces(feature);
+  } catch (err) {
+    message.value = `生成计划失败：${(err as Error).message}`;
+  } finally {
+    planActionKey.value = '';
+  }
+}
+
+async function approvePlanGate(feature: Feature, gate: 'H1' | 'H2') {
+  const reviewer = gateReviewer.value.trim();
+  if (!reviewer) { message.value = '人工审批人不能为空'; return; }
+  const key = `${feature.id}:${gate}`;
+  planActionKey.value = key;
+  try {
+    const body = await fetchJson<{ status: string }>(
+      `/api/features/${feature.id}/plan/${gate}`,
+      { method: 'POST', body: JSON.stringify({ reviewer_name: reviewer }) },
+    );
+    message.value = `${gate} 已记录人工批准 · ${body.status}`;
+    await refreshFeatureSurfaces(feature);
+  } catch (err) {
+    message.value = `${gate} 批准失败：${(err as Error).message}`;
+  } finally {
+    planActionKey.value = '';
+  }
+}
+
+async function reviewFeature(feature: Feature) {
+  const reviewer = gateReviewer.value.trim();
+  if (!reviewer) { message.value = '人工审批人不能为空'; return; }
+  const key = `${feature.id}:review`;
+  planActionKey.value = key;
+  try {
+    const body = await fetchJson<{ status: string; reviewed_by?: string }>(
+      `/api/features/${feature.id}/review`,
+      { method: 'POST', body: JSON.stringify({ reviewer_name: reviewer }) },
+    );
+    message.value = `Feature 已人工评审 · reviewed_by=${body.reviewed_by ?? reviewer}`;
+    await refreshFeatureSurfaces(feature);
+  } catch (err) {
+    message.value = `评审失败：${(err as Error).message}`;
+  } finally {
+    planActionKey.value = '';
+  }
+}
+
+function gateTone(state?: string) {
+  return state === 'approved_by_human' ? 'badge-ok' : 'badge-warn';
+}
+
+function planGateState(feature: Feature, gateCode: string) {
+  const gates = featurePlans.value[String(feature.id)]?.human_gates ?? [];
+  return gates.find((item) => item.code === gateCode)?.state ?? 'pending';
+}
+
 async function dispatchReal(feature: Feature) {
   if (!feature.id || dispatchLoadingId.value !== null) return;
   dispatchLoadingId.value = feature.id;
   try {
-    const body = await fetchJson<{ status: string; task_ids?: string[]; dispatch?: { state?: string } }>(
+    const body = await fetchJson<{
+      status: string;
+      task_ids?: string[];
+      dispatch?: { state?: string; reason?: string };
+      stage?: string;
+      reason?: string;
+      missing_roles?: string[];
+      profile_binding?: { state?: string; assignees?: Record<string, string> };
+    }>(
       `/api/features/${feature.id}/dispatch-real`,
       { method: 'POST' },
     );
     if (body.status === 'dispatched_real') {
-      message.value = `真派发成功：${(body.task_ids ?? []).length}张 Hermes卡 · ${(body.task_ids ?? []).join(', ')}`;
+      const assigneeCount = Object.values(body.profile_binding?.assignees ?? {}).length;
+      message.value = `真派发成功：${(body.task_ids ?? []).length}张 Hermes卡 · ${(body.task_ids ?? []).join(', ')} · assignee profiles=${assigneeCount}`;
     } else {
-      message.value = `派发未完成：${body.status}（不伪造task_id）`;
+      const missing = (body.missing_roles ?? []).join(', ');
+      message.value = `派发未完成：${body.status} · stage=${body.stage ?? '—'} · ${body.reason ?? body.dispatch?.reason ?? ''}${missing ? ` · missing=${missing}` : ''}（不伪造task_id/running）`;
     }
+    await Promise.all([store.loadFeatures(true), loadDispatchLinks(feature)]);
   } catch (err) {
     message.value = `真派发被拒：${(err as Error).message}（需H1+H2已批、reviewed_by非空）`;
   } finally {
@@ -284,15 +517,18 @@ function fileSize(bytes: number) {
         <div><dt>slug</dt><dd>{{ project.slug }}</dd></div>
         <div><dt>workspace</dt><dd class="mono">{{ project.workspace_root }}</dd></div>
         <div><dt>repo</dt><dd>{{ project.repo_owner ?? '未配置' }} / {{ project.repo_name ?? '未配置' }}</dd></div>
-        <div><dt>board</dt><dd>{{ project.board_slug ?? '未接线 → P2绑定Hermes board' }}</dd></div>
+        <div><dt>board</dt><dd>{{ project.board_slug ?? 'dispatch-real 成功后才写真实 board slug' }}</dd></div>
       </dl>
       <section class="stats-grid">
         <article class="card stat-card"><strong>{{ projectDocs.length }}</strong><span>项目文档（按00–08阶段）</span></article>
         <article class="card stat-card"><strong>{{ projectFeatures.length }}</strong><span>Feature backlog</span></article>
         <article class="card stat-card"><strong>{{ team?.member_count ?? 0 }}</strong><span>项目Agent团队（leader已登记）</span></article>
-        <article class="card stat-card"><strong>{{ store.projection?.counts.total ?? 0 }}</strong><span>Hermes真实任务</span></article>
       </section>
       <p class="muted">原型边界：Code当前只读，编辑器/保存P1接入；团队leader与真派发P2/P4；Chat项目上下文P5。</p>
+      <div class="filter-row wrap">
+        <button class="btn btn-ghost" type="button" @click="archiveProject">Archive 项目（默认可恢复）</button>
+        <button class="btn btn-ghost danger" type="button" @click="hardDeleteProject">硬删项目（typed slug → Hermes cascade）</button>
+      </div>
     </article>
   </template>
 
@@ -395,6 +631,11 @@ function fileSize(bytes: number) {
           <li v-for="member in team.members" :key="`m-${member.id}`" class="list-row">
             <strong>{{ member.code }}{{ member.leader_flag ? ' · LEADER' : '' }}</strong>
             <span class="muted">{{ member.role_code ?? '—' }} · {{ member.status }} · profile={{ member.hermes_profile ?? '未provision' }}</span>
+            <button class="btn btn-ghost" type="button"
+                    :disabled="teamLoading || Boolean(member.leader_flag)"
+                    @click="hardDeleteAgent(member)">
+              {{ member.leader_flag ? '先移交 leader' : '硬删 Agent（typed code）' }}
+            </button>
           </li>
         </ul>
         <p class="muted">{{ team.reason }} · spawn_supported={{ team.spawn_supported }}</p>
@@ -420,9 +661,15 @@ function fileSize(bytes: number) {
 
   <template v-if="tab === 'tasks'">
     <article class="card">
-      <header class="card-head"><h3>Feature backlog + 六角色计划</h3><small>{{ projectFeatures.length }}条</small></header>
-      <p class="muted">当前可到全局 Feature 页生成计划/记录H1-H2；P4 dispatch-real 会把 approved 计划真建成 Hermes T1–T7。</p>
-      <RouterLink to="/features" class="btn btn-ghost">打开 Feature 操作 →</RouterLink>
+      <header class="card-head"><h3>Feature backlog + 七角色生命周期</h3><small>{{ projectFeatures.length }}条 · 本项目团队 Agent</small></header>
+      <p class="muted">顺序：review → 人工确认生成六角色计划(H0) → H1需求批准 → H2任务拆解批准 → dispatch-real 按真实 Hermes namespace 建 T1–T7 卡。无 namespace 会如实 profile_binding fail，不伪造 task_id/running。</p>
+      <div class="filter-row">
+        <label for="gate-reviewer" class="muted">人工审批人 nickname</label>
+        <input id="gate-reviewer" v-model="gateReviewer" class="field-input" placeholder="owner-ray / 账号nickname" aria-label="人工审批人 nickname" />
+        <button class="btn btn-ghost" type="button" :disabled="!gateReviewer.trim() || Boolean(planActionKey)" @click="loadFeaturePlans">
+          {{ planActionKey ? '处理中…' : '刷新计划状态' }}
+        </button>
+      </div>
     </article>
 
     <section class="entity-grid">
@@ -432,15 +679,53 @@ function fileSize(bytes: number) {
           <div><dt>module</dt><dd>{{ feature.module ?? '未标注' }}</dd></div>
           <div><dt>priority</dt><dd>{{ feature.priority }}</dd></div>
           <div><dt>reviewed_by</dt><dd>{{ feature.reviewed_by ?? '未评审' }}</dd></div>
+          <div><dt>plan</dt><dd class="mono">{{ featurePlans[String(feature.id)]?.plan_key ?? '尚无计划' }}</dd></div>
         </dl>
-        <button
-          class="btn btn-primary"
-          type="button"
-          :disabled="dispatchLoadingId === feature.id"
-          @click="dispatchReal(feature)"
-        >
-          {{ dispatchLoadingId === feature.id ? '派发中…' : '真派发到Hermes（需H1+H2已批）' }}
-        </button>
+
+        <p class="muted">计划任务 {{ featurePlans[String(feature.id)]?.task_count ?? 0 }}张 · dispatch={{ featurePlans[String(feature.id)]?.status === 'plan_latest' ? '未自动跑（需批准+真实profile）' : '尚无计划' }}</p>
+        <div class="filter-row wrap">
+          <span v-for="gate in (featurePlans[String(feature.id)]?.human_gates ?? [])" :key="`${feature.id}-${gate.code}`"
+                class="pill-badge status-dot" :class="gateTone(planGateState(feature, gate.code))">
+            {{ gate.code }} · {{ planGateState(feature, gate.code) }}
+          </span>
+        </div>
+
+        <div class="filter-row wrap">
+          <button class="btn btn-ghost" type="button"
+                  :disabled="planActionKey === `${feature.id}:review` || Boolean(feature.reviewed_by)"
+                  @click="reviewFeature(feature)">
+            {{ planActionKey === `${feature.id}:review` ? '评审中…' : (feature.reviewed_by ? '已人工评审' : '人工评审 feature') }}
+          </button>
+          <button class="btn btn-ghost" type="button"
+                  :disabled="planActionKey === `${feature.id}:plan` || featurePlans[String(feature.id)]?.status === 'plan_latest'"
+                  @click="generatePlan(feature)">
+            {{ planActionKey === `${feature.id}:plan` ? '生成中…' : (featurePlans[String(feature.id)]?.status === 'plan_latest' ? '计划已生成（H0人工确认）' : '人工确认并生成计划') }}
+          </button>
+        </div>
+
+        <div class="filter-row wrap">
+          <button v-for="gate in ['H1', 'H2']" :key="`${feature.id}-approve-${gate}`"
+                  class="btn btn-primary" type="button"
+                  :disabled="planActionKey === `${feature.id}:${gate}` || planGateState(feature, gate) === 'approved_by_human'"
+                  @click="approvePlanGate(feature, gate)">
+            {{ planActionKey === `${feature.id}:${gate}` ? '批准中…' : (planGateState(feature, gate) === 'approved_by_human' ? `${gate} 已批` : `人工批准 ${gate}`) }}
+          </button>
+          <button class="btn btn-primary" type="button"
+                  :disabled="dispatchLoadingId === feature.id"
+                  @click="dispatchReal(feature)">
+            {{ dispatchLoadingId === feature.id ? '派发中…' : '真派发到Hermes（需H1+H2已批）' }}
+          </button>
+        </div>
+
+        <template v-if="featureLinks[String(feature.id)]?.count">
+          <p class="muted">真实 Hermes link {{ featureLinks[String(feature.id)]?.count }}张 · board={{ project?.board_slug ?? '未写' }}</p>
+          <ul class="list-stack">
+            <li v-for="link in (featureLinks[String(feature.id)]?.items ?? [])" :key="`${feature.id}-link-${link.hermes_task_id}`" class="list-row">
+              <strong>{{ link.role_code }} → {{ link.assignee_profile ?? 'assignee未记录' }}</strong>
+              <span class="muted mono">{{ link.hermes_task_id }} · {{ link.task_id ?? '' }}</span>
+            </li>
+          </ul>
+        </template>
       </article>
     </section>
   </template>
@@ -449,23 +734,55 @@ function fileSize(bytes: number) {
   <TerminalDrawer v-if="tab === 'terminal'" :project-id="projectId" />
 
   <template v-if="tab === 'git'">
-    <article class="card">
-      <header class="card-head"><h3>Git status / log / diff</h3><small>{{ project?.default_branch ?? 'main' }}</small></header>
-      <div class="filter-row">
-        <select v-model="gitAction" aria-label="Git动作">
-          <option value="status">status</option>
-          <option value="log">log -5</option>
-          <option value="diff">diff</option>
-        </select>
-        <button class="btn btn-ghost" type="button" :disabled="loadingGit" @click="loadGit">{{ loadingGit ? '读取中…' : '刷新 Git' }}</button>
-      </div>
-      <template v-if="gitResult">
-        <p v-if="gitResult.status === 'git_unavailable'" class="empty-state"><strong>workspace 不是 Git 仓库</strong>{{ gitResult.message }}</p>
-        <pre v-else class="diff-pane"><span class="code-path">{{ gitResult.action }} · {{ gitResult.status }}</span>{{ gitResult.output || '（无输出）' }}</pre>
-      </template>
-      <p v-else class="muted">尚未读取 Git 状态。</p>
-    </article>
+    <div class="dashboard-columns">
+      <article class="card">
+        <header class="card-head"><h3>Git status / log / diff</h3><small>{{ project?.default_branch ?? 'main' }}</small></header>
+        <div class="filter-row">
+          <select v-model="gitAction" aria-label="Git动作">
+            <option value="status">status</option>
+            <option value="log">log -5</option>
+            <option value="diff">diff</option>
+          </select>
+          <button class="btn btn-ghost" type="button" :disabled="loadingGit" @click="loadGit">{{ loadingGit ? '读取中…' : '刷新 Git' }}</button>
+        </div>
+        <template v-if="gitResult">
+          <p v-if="gitResult.status === 'git_unavailable'" class="empty-state"><strong>workspace 不是 Git 仓库</strong>{{ gitResult.message }}</p>
+          <pre v-else class="diff-pane"><span class="code-path">{{ gitResult.action }} · {{ gitResult.status }}</span>{{ gitResult.output || '（无输出）' }}</pre>
+        </template>
+        <p v-else class="muted">尚未读取 Git 状态。</p>
+      </article>
+
+      <article class="card">
+        <header class="card-head"><h3>C3 Git 真实记录操作</h3><small>{{ gitOperations?.count ?? 0 }}条 DB record</small></header>
+        <p class="muted">init/fetch/pull 只在本项目 safe-root 执行；每步写 gitoperation(action/branch/remote/head_sha/result)。权限走项目 ACL，跨账号404。</p>
+        <div class="filter-row wrap">
+          <select v-model="gitOperation" aria-label="Git操作类型">
+            <option value="init">init</option>
+            <option value="fetch">fetch</option>
+            <option value="pull">pull --ff-only</option>
+          </select>
+          <input v-model="gitBranch" class="field-input mono" placeholder="main" aria-label="Git branch" />
+          <button class="btn btn-primary" type="button" :disabled="gitOperationLoading" @click="runGitOperation">
+            {{ gitOperationLoading ? '执行中…' : `真实 ${gitOperation}` }}
+          </button>
+        </div>
+        <template v-if="gitOperationResult">
+          <p class="muted">{{ gitOperationResult.action }} · status={{ gitOperationResult.status }} · record={{ gitOperationResult.record_id ?? '—' }} · head={{ (gitOperationResult.head_sha ?? '').slice(0, 12) || '—' }}</p>
+          <p v-if="gitOperationResult.error_class" class="alert-card">error={{ gitOperationResult.error_class }}</p>
+        </template>
+
+        <template v-if="gitOperations?.count">
+          <ul class="list-stack">
+            <li v-for="op in gitOperations.items" :key="`g-${op.id}`" class="list-row">
+              <strong>#{{ op.id }} {{ op.action }} · {{ op.result_status }}</strong>
+              <span class="muted mono">{{ op.branch }} · head={{ (op.head_sha ?? '').slice(0, 12) || '—' }} · {{ op.created_at }}</span>
+            </li>
+          </ul>
+        </template>
+        <p v-else class="empty-state">尚无 GitOperation 记录；不伪造操作成功。</p>
+      </article>
+    </div>
   </template>
 
-  <footer class="card-foot">v0.24-C1：Leader Chat CLI桥+uploads/safe-root/PDF抽取已接；C2真dispatch与C3 Git记录后续，不伪造task_id/running。</footer>
+  <footer class="card-foot">v0.25-C2/C3/D1/D2：dispatch-real按真实Hermes namespace建卡+link.assignee_profile；Git init/fetch/pull写gitoperation记录；团队硬删先reassign卡再删profile；项目typed slug→profiles/board/workspace/DB级联。无namespace/CLI失败均如实显示，不伪造task_id/running。</footer>
 </template>

@@ -277,3 +277,14 @@ A账号登录→建项目“电商后台”+GitHub URL→docs00–08落盘→选
 - 验证：pytest **125 passed /1 skipped/86.50% coverage**（cov-fail-under80 exit0）；前端 build-web exit0；Alembic head `44fe673a7e18`（upload/chat两表SQLite测试head+downgrade pass）；docs build+页面HTTP200。
 - **诚实边界**：CLI subprocess cwd=项目workspace，但leader Agent terminal工具默认工作目录仍 `/Users/rayray`；bridge prompt强制先cd+绝对路径，图片vision实际读成功；进程级Agent workspace pin尚未完成（C2/C3继续）。Chat为单次JSON非SSE；附件上限5条/prompt截32K；不自动派任务/伪造running。
 
+## 23. v0.25-C2/C3/D1/D2完整项目补齐（代码+测试verified）
+
+- **Alembic HEAD**：`c3d1f2a4b5e6_git_operations_project_access.py`，在 `44fe673a7e18` 之后新增 `gitoperation`/`projectaccess` 表，并 batch add `kanbantasklink.assignee_profile`；SQLite/PostgreSQL migration测试EXPECTED同步，HEAD指向c3d1f2a4b5e6。
+- **C2真实dispatch绑定**：`app/routers/kanban_dispatch.py` 新增 `_role_profiles(session, project_id)`，只取 `agentprofile.hermes_profile != None` 的角色namespace；六角色任一未provision时返回 `status=dispatch_failed / stage=profile_binding / dispatch.state=not_dispatched / missing_roles`，不建卡、不伪造task_id。全部绑定后每张Kanban create的 `--assignee` 用真实Hermes namespace而非role_code，DB link写 `assignee_profile`；`dispatch-links` API返回该字段。
+- **C3 Git记录**：`app/routers/workspace.py` 已接 `POST /git-operation`（init/fetch/pull，ACL `can_access_project`）与 `GET /git-operations`；真实执行写 `GitOperation(project_id, actor_account_id, action, branch, remote_url, result_status, head_sha, output_summary, error_class)`，失败/no_git/timeout如实记录。前端Project IDE Git tab增加 init/fetch/pull + branch输入 + DB历史列表。
+- **D1团队硬删**：`DELETE /api/projects/{id}/agents/{agent_id}?confirm=<完整code>`；owner ACL、typed code确认、leader移交拦截。`app/hermes_lifecycle.remove_agent_hermes_state()` 先列board卡并按真实namespace reassign给leader（running加--reclaim），再 `hermes profile delete <ns> --yes`；失败如实返回。
+- **D2项目硬删**：`DELETE /api/projects/{id}?hard=true&confirm=<slug>` 保留archive默认；hard路径先调用 `remove_project_hermes_state()`：卡reassign→本项目namespace profiles delete→`kanban boards rm <slug> --delete`，再删workspace safe-root与DB级联；结果写 `hermes_cascade.state/namespace_count/profile_deleted_counts/task_reassignments/board_removal`，不伪报外部成功。
+- **UI生命周期**：Project IDE tasks tab接人工审批人nickname、review→H0计划（approved_by_human=true）→H1/H2批准→dispatch-real，gate badges与真实link(assignee namespace)展示；team tab接硬删Agent typed code；overview接Archive/硬删项目typed slug；Git tab接C3操作与记录。新增 `frontend/src/lifecycle-ui.css`（36px/8px field、wrap、placeholder italic）。
+- **验证**：pytest `128 passed / 1 warning in 7.61s`（含dispatch profile_binding失败断言、GitOperation no_git记录+history断言）；前端 `npm build exit0`（vue-tsc+vite，70 modules）。**尚未**PR/CI/live；真实7角色provision+spawn e2e、RoleTemplate MCP/sandbox仍在下一段。
+
+

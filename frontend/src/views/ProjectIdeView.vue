@@ -505,15 +505,21 @@ function fileSize(bytes: number) {
 
   <p v-if="message" class="alert-card">{{ message }}</p>
 
-  <div class="pane-tabs" role="tablist" aria-label="项目 IDE tabs">
-    <button class="pane-tab" :class="{ active: tab === 'overview' }" type="button" role="tab" @click="tab = 'overview'">总览</button>
-    <button class="pane-tab" :class="{ active: tab === 'code' }" type="button" role="tab" @click="tab = 'code'">代码</button>
-    <button class="pane-tab" :class="{ active: tab === 'docs' }" type="button" role="tab" @click="tab = 'docs'">文档</button>
-    <button class="pane-tab" :class="{ active: tab === 'team' }" type="button" role="tab" @click="tab = 'team'">团队</button>
-    <button class="pane-tab" :class="{ active: tab === 'tasks' }" type="button" role="tab" @click="tab = 'tasks'">任务</button>
-    <button class="pane-tab" :class="{ active: tab === 'chat' }" type="button" role="tab" @click="tab = 'chat'">Chat</button>
-    <button class="pane-tab" :class="{ active: tab === 'git' }" type="button" role="tab" @click="tab = 'git'">Git</button>
-    <button class="pane-tab" :class="{ active: tab === 'terminal' }" type="button" role="tab" @click="tab = 'terminal'">终端</button>
+  <div class="pane-groups">
+    <section class="pane-group" role="tablist" aria-label="Workspace tabs">
+      <span class="pane-group-label">WORKSPACE</span>
+      <button class="pane-tab" :class="{ active: tab === 'overview' }" type="button" role="tab" @click="tab = 'overview'">总览</button>
+      <button class="pane-tab" :class="{ active: tab === 'code' }" type="button" role="tab" @click="tab = 'code'">代码</button>
+      <button class="pane-tab" :class="{ active: tab === 'docs' }" type="button" role="tab" @click="tab = 'docs'">文档</button>
+      <button class="pane-tab" :class="{ active: tab === 'team' }" type="button" role="tab" @click="tab = 'team'">团队</button>
+      <button class="pane-tab" :class="{ active: tab === 'git' }" type="button" role="tab" @click="tab = 'git'">Git</button>
+    </section>
+    <section class="pane-group" role="tablist" aria-label="Delivery tabs">
+      <span class="pane-group-label">DELIVERY</span>
+      <button class="pane-tab" :class="{ active: tab === 'tasks' }" type="button" role="tab" @click="tab = 'tasks'">任务</button>
+      <button class="pane-tab" :class="{ active: tab === 'chat' }" type="button" role="tab" @click="tab = 'chat'">Chat</button>
+      <button class="pane-tab" :class="{ active: tab === 'terminal' }" type="button" role="tab" @click="tab = 'terminal'">终端</button>
+    </section>
   </div>
 
   <template v-if="tab === 'overview'">

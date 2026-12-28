@@ -10,6 +10,8 @@ const paths: Record<string, string> = {
   features: 'M12 3l2.6 5.8L21 9.4l-4.3 4.7L17.6 21 12 18l-5.6 3 .9-6.9L3 9.4l6.4-.6z',
   board: 'M4 5h16v14H4z M8 9h3v6H8z M13.5 9h3v4h-3z',
   execution: 'M4 7l5 5-5 5 M12 17h8',
+  chat: 'M4 6h16v10H7l-3 4z',
+  settings: 'M4 6h16 M4 18h16 M8 3v6 M16 15v6',
   refresh: 'M20 7v5h-5 M4 12a8 8 0 1 1 2.3 6.7 M4 17v-5h5',
 };
 

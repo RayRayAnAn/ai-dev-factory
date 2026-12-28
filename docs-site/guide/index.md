@@ -54,7 +54,7 @@ UI 页面（Hash 路由）：
 ### Step 0 — 认清分工
 - **Hermes Projects+Kanban = 编排与人工闸门主事实源**：T1–T7 卡、owner comment+unblock。
 - **本控制面 = 登记/计划草稿/闸门记录/证据台账 + Hermes 只读投影**。
-- 现在本机 Hermes board `tasks=0`，所以控制面不会伪造任何 Kanban 卡或执行会话。
+- 本机真实 Hermes board `v025-complete`：**done8，其他状态0**；App 只读投影，不伪造任何 Kanban 卡或执行会话。
 
 ### Step 1 — 新建项目
 `/#/projects` → ＋新建项目，填：

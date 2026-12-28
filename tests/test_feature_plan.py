@@ -10,6 +10,7 @@ def seed_feature(client) -> int:
         json={"name": "Plan Test Project", "slug": "plan-test-project", "workspace_root": WORKSPACE},
     )
     assert project.status_code == 201
+    assert project.json()["board_slug"] == "plan-test-project"
     feature = client.post(
         "/api/features",
         json={"project_id": project.json()["id"], "title": "Feature plan fixture", "priority": "M"},
@@ -123,6 +124,7 @@ def test_h1_and_h2_recorded_but_still_not_dispatched(client):
     latest = client.get(f"/api/features/{feature_id}/plan").json()
     gates = {gate["code"]: gate["state"] for gate in latest["human_gates"]}
     assert gates == {"H1": "approved_by_human", "H2": "pending"}
+    assert all(item["gate_state"] == "h1_approved_h2_pending" for item in latest["items"])
 
     h2 = client.post(f"/api/features/{feature_id}/plan/H2", json={"reviewer_name": "review-master"})
     assert h2.status_code == 200
@@ -133,5 +135,6 @@ def test_h1_and_h2_recorded_but_still_not_dispatched(client):
     latest = client.get(f"/api/features/{feature_id}/plan").json()
     gates = {gate["code"]: gate["state"] for gate in latest["human_gates"]}
     assert gates == {"H1": "approved_by_human", "H2": "approved_by_human"}
+    assert all(item["gate_state"] == "h1_approved_h2_approved" for item in latest["items"])
     assert latest["dispatch"]["state"] == "not_dispatched"
     assert all("task_id" not in item for item in latest["items"])

@@ -360,6 +360,17 @@ def approve_feature_plan_gate(
     decisions = gate_decisions(session, feature_id, plan_key)
     h1_approved = any(task.approved_by_human for task in latest_tasks) or ("H1" in decisions)
     h2_approved = "H2" in decisions
+    gate_state = (
+        "h1_approved_h2_approved"
+        if h1_approved and h2_approved
+        else "h1_approved_h2_pending"
+        if h1_approved
+        else "h1_pending_h2_pending"
+    )
+    for task in latest_tasks:
+        task.gate_state = gate_state
+        session.add(task)
+    session.commit()
     return {
         "status": "gate_recorded",
         "feature_id": feature_id,

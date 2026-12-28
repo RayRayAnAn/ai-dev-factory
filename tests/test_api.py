@@ -15,7 +15,7 @@ def test_health(client):
     body = response.json()
     assert body["status"] == "ok"
     assert body["db_healthy"] is True
-    assert body["version"] == "0.27-auth-entry-dev"
+    assert body["version"] == "0.28-product-ia-dev"
 
 
 def test_project_create_list_and_duplicate(client):

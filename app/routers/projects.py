@@ -130,6 +130,7 @@ def create_project(payload: ProjectCreate, request: Request, session: Session = 
         repo_owner=(payload.repo_owner or None),
         repo_name=(payload.repo_name or None),
         default_branch=payload.default_branch,
+        board_slug=(payload.board_slug or slug),
     )
     session.add(project)
     try:

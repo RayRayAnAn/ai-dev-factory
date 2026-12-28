@@ -219,6 +219,7 @@ class ProjectCreate(SQLModel):
     repo_owner: Optional[str] = None
     repo_name: Optional[str] = None
     default_branch: str = "main"
+    board_slug: Optional[str] = None
 
 
 class ProjectUpdate(SQLModel):

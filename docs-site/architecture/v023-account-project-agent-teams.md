@@ -318,3 +318,11 @@ A账号登录→建项目“电商后台”+GitHub URL→docs00–08落盘→选
 - **真实WebKit e2e（隔离8094，trim后dist `index-Dg5DVYn6.js`）**：375/768 login→注册/登录→dashboard/projects；login/system/projects `overflowX=false`，body/html=375/768，`.authFrame=true / sideNav=false`；右上角chip nickname `入口演示账号`；项目页 `projectsAuthButtonVisible=false`。
 - **证据截图**：`/private/tmp/v027-auth-shots/auth-login-{375,768}.png`、`auth-system-{375,768}.png`、`auth-projects-{375,768}.png`；DOM报告 `report.json`。
 
+## 27. v0.28 产品信息架构 P0/P1（代码+本地验证）
+
+- **P0 UX**：Dashboard 重写为“当前项目 + 下一步动作”；新增 `SettingsView.vue`（设置 hub，55行）；主导航改为5组：总览/项目IDE/看板/Chat/设置；`router.ts` 新增 `/settings`；App 增加 `<a href="/docs-site/guide/index.html">使用指南</a>`；Project IDE 的8个 tabs按 WORKSPACE / DELIVERY 分组。
+- **P1 truth**：新建项目创建时 pin `board_slug=(payload.board_slug or slug)`；H1/H2 批准时同步 `FeatureTaskDraft.gate_state`（h1_pending_h2_pending→h1_approved_h2_pending→h1_approved_h2_approved）；`ProjectCreate.board_slug` 字段补齐；测试补 board_slug/gate_state 断言。
+- **本地验证**：pytest **128 passed /1 warning /8.15s**；frontend build exit0，73 modules **JS214.54kB/CSS35.39kB/627ms**；`git diff --check=0`。
+- **版本对齐**：`APP_VERSION=0.28-product-ia-dev`，main title/version、README header与health行同步。
+- **交付进行中**：本地 commit `254cfeaa13e83e7ba4c025bbab39fab3490d4518` 已推送分支并创建 PR#13；首轮 hosted CI `backend-tests` 因 Ubuntu runner 无 Hermes CLI，cascade test真实报 FileNotFoundError；已补 `pytest.skip` guard 并等待新一轮 CI。PR/CI/live/e2e与375/768 WebKit验收仍未完成，不伪称已上线。
+

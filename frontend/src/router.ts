@@ -11,6 +11,7 @@ import ExecutionView from './views/ExecutionView.vue';
 import AgentsView from './views/AgentsView.vue';
 import AccountView from './views/AccountView.vue';
 import RoleTemplatesView from './views/RoleTemplatesView.vue';
+import SettingsView from './views/SettingsView.vue';
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -26,6 +27,7 @@ const router = createRouter({
     { path: '/agents', component: AgentsView, meta: { label: '智能体' } },
     { path: '/login', component: AccountView, meta: { label: '账号登录' } },
     { path: '/role-templates', component: RoleTemplatesView, meta: { label: '角色模板' } },
+    { path: '/settings', component: SettingsView, meta: { label: '设置' } },
   ],
 });
 

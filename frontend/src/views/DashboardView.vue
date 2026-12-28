@@ -3,236 +3,143 @@ import { computed, onMounted, ref } from 'vue';
 import Icon from '../components/Icon.vue';
 import { fetchJson } from '../api.ts';
 import { useAppStore } from '../stores/app.ts';
-import type { AgentTemplatesResponse, CronPlan, GithubConfig, GithubReadiness, ModelsResponse } from '../types.ts';
+
+interface TeamResponse {
+  member_count: number;
+  spawn_supported?: boolean;
+}
 
 const store = useAppStore();
+const selectedProjectId = ref<number | null>(null);
+const team = ref<TeamResponse | null>(null);
+const teamLoading = ref(false);
+const teamError = ref('');
 
-const githubConfig = ref<GithubConfig | null>(null);
-const cronPlan = ref<CronPlan | null>(null);
-const githubReadiness = ref<GithubReadiness | null>(null);
-const modelsRegistry = ref<ModelsResponse | null>(null);
-const agentTemplates = ref<AgentTemplatesResponse | null>(null);
-
-onMounted(() => {
-  if (!store.projection) store.loadProjection(true);
-  if (!store.executionConfig) store.loadExecutionConfig();
-  void loadIntegrations();
+onMounted(async () => {
+  if (!store.projects.length) await store.loadProjects(true);
+  selectedProjectId.value = store.projects[0]?.id ?? null;
+  await loadTeam();
+  if (!store.projection) void store.loadProjection(true);
 });
 
-async function loadIntegrations(): Promise<void> {
+async function loadTeam(): Promise<void> {
+  const project = activeProject.value;
+  team.value = null;
+  teamError.value = '';
+  if (!project) return;
+  teamLoading.value = true;
   try {
-    githubConfig.value = await fetchJson<GithubConfig>('/api/github/config');
-  } catch {
-    githubConfig.value = null;
-  }
-  if (!store.projects.length) await store.loadProjects(true);
-  const projectId = store.projects[0]?.id ?? 1;
-  try {
-    cronPlan.value = await fetchJson<CronPlan>(`/api/cron/plan?project_id=${projectId}`);
-  } catch {
-    cronPlan.value = null;
-  }
-  try {
-    modelsRegistry.value = await fetchJson<ModelsResponse>('/api/models');
-  } catch {
-    modelsRegistry.value = null;
-  }
-  try {
-    agentTemplates.value = await fetchJson<AgentTemplatesResponse>('/api/agents/templates');
-  } catch {
-    agentTemplates.value = null;
-  }
-  try {
-    githubReadiness.value = await fetchJson<GithubReadiness>('/api/github/repo-readiness');
-  } catch {
-    githubReadiness.value = null;
+    team.value = await fetchJson<TeamResponse>(`/api/projects/${project.id}/team`);
+  } catch (err) {
+    teamError.value = (err as Error).message;
+  } finally {
+    teamLoading.value = false;
   }
 }
 
-const statCards = computed(() => [
-  { value: String(store.counts.projects), label: '项目 registry' },
-  { value: String(store.counts.docs), label: '文档台账 · 00–08阶段' },
-  { value: String(store.counts.features), label: 'Feature backlog · 待派发' },
-  { value: String(store.counts.inDevelopment), label: 'Feature · 开发中' },
-  { value: String(store.projection?.counts.total ?? 0), label: 'Hermes任务 · 真实投影' },
-]);
+async function onProjectChange(): Promise<void> {
+  await loadTeam();
+}
 
-const healthTone = computed(() => {
-  if (!store.health) return 'badge-neutral';
-  return store.health.status === 'ok' ? 'badge-ok' : 'badge-danger';
+const activeProject = computed(() =>
+  store.projects.find((item) => item.id === selectedProjectId.value) ?? null,
+);
+
+const nextAction = computed(() => {
+  const project = activeProject.value;
+  if (!project) return { label: '新建项目', to: '/projects', tone: 'badge-neutral' };
+  if (teamLoading.value) return { label: '读取项目团队…', to: `/projects/${project.id}`, tone: 'badge-working' };
+  if (teamError.value) return { label: '团队读取失败', to: `/projects/${project.id}`, tone: 'badge-danger' };
+  if ((team.value?.member_count ?? 0) === 0) {
+    return { label: '创建项目团队', to: `/projects/${project.id}?tab=team`, tone: 'badge-danger' };
+  }
+  if (!project.board_slug) {
+    return { label: '绑定看板 Board', to: `/projects/${project.id}`, tone: 'badge-working' };
+  }
+  return { label: '继续开发 Feature', to: `/projects/${project.id}`, tone: 'badge-ok' };
 });
 
-const healthLabel = computed(() => {
-  if (!store.health) return '未连接';
-  return store.health.status === 'ok' ? `正常 · DB ${store.health.db_healthy ? '健康' : '异常'}` : '服务降级';
+const teamLabel = computed(() => {
+  if (teamLoading.value) return '读取中';
+  if (teamError.value) return '读取失败';
+  return `${team.value?.member_count ?? 0} 成员`;
 });
 
-const projectionLabel = computed(() => {
-  if (!store.projection) return '读取中';
-  const status = store.projection.status;
-  if (status === 'ok') return `在线 · ${store.projection.counts.total}张卡`;
-  if (status === 'connected_empty') return '已连接 · 当前0任务';
-  if (status === 'adapter_unavailable') return '适配器不可用';
-  if (status === 'schema_mismatch') return 'Schema不匹配';
-  return '投影异常';
-});
-
-const projectionTone = computed(() => {
-  if (!store.projection) return 'badge-neutral';
-  return store.projection.status === 'ok' ? 'badge-ok' : store.projection.status === 'connected_empty' ? 'badge-neutral' : 'badge-warn';
-});
-
-const executionLabel = computed(() => {
-  if (!store.executionConfig) return '读取中';
-  const enabled = store.executionConfig.openhands.enabled_for_execution;
-  return `默认 ${store.executionConfig.default_backend} · OpenHands ${enabled ? '启用' : '关闭'}`;
-});
-
-const executionTone = computed(() => {
-  if (!store.executionConfig) return 'badge-neutral';
-  return store.executionConfig.openhands.enabled_for_execution ? 'badge-working' : 'badge-neutral';
-});
-
-const githubLabel = computed(() => {
-  if (!githubConfig.value) return '读取中';
-  return githubConfig.value.secret_configured
-    ? `HMAC已配置 · ${githubConfig.value.deliveries_total}事件`
-    : '未配置 → 503诚实拒绝';
-});
-
-const githubTone = computed(() => {
-  if (!githubConfig.value) return 'badge-neutral';
-  return githubConfig.value.secret_configured ? 'badge-ok' : 'badge-warn';
-});
-
-const cronLabel = computed(() => {
-  if (!cronPlan.value) return '读取中';
-  const status = cronPlan.value.status;
-  if (status === 'ok') return `${cronPlan.value.count}条git-backed计划`;
-  if (status === 'cron_plan_unavailable') return '.cronjobs.yaml不存在';
-  return '计划格式无效';
-});
-
-const cronTone = computed(() => {
-  if (!cronPlan.value) return 'badge-neutral';
-  return cronPlan.value.status === 'ok' ? 'badge-ok' : 'badge-warn';
+const projectStats = computed(() => {
+  const features = store.features.filter((item) => item.project_id === activeProject.value?.id);
+  return [
+    { label: '项目', value: store.counts.projects },
+    { label: '文档', value: store.docs.filter((item) => item.project_id === activeProject.value?.id).length },
+    { label: 'Features', value: features.length },
+    { label: '开发中', value: features.filter((item) => item.status === '开发中').length },
+    { label: '看板任务', value: store.projection?.counts.total ?? 0 },
+    { label: '需要你', value: store.projection?.counts.needs_you ?? 0 },
+  ];
 });
 </script>
 
 <template>
   <section class="page-head">
     <div>
-      <p class="kicker">LOCAL CONTROL PLANE</p>
-      <h1>本地控制面总览</h1>
-
+      <p class="kicker">PROJECT NEXT STEP</p>
+      <h1>当前项目下一步</h1>
     </div>
   </section>
 
-  <section class="hero">
-    <article class="panel hero-copy">
-      <p class="eyebrow">AI-NATIVE FACTORY</p>
-      <h2>从需求到审查，一条真实可验收的开发控制面。</h2>
+  <template v-if="store.projects.length">
+    <article class="card active-project-card" aria-live="polite">
+      <header class="card-head">
+        <h3>当前项目</h3>
+        <span class="pill-badge status-dot" :class="nextAction.tone">{{ nextAction.label }}</span>
+      </header>
 
-      <div class="hero-actions">
-        <RouterLink to="/projects" class="btn btn-primary">进入项目 registry</RouterLink>
-        <RouterLink to="/board" class="btn btn-ghost">查看 Board 投影</RouterLink>
-        <RouterLink to="/execution" class="btn btn-ghost">
-          <Icon name="execution" :size="17" />
-          执行适配器
-        </RouterLink>
+      <div class="project-picker-row">
+        <label for="dashboard-project">选择项目</label>
+        <select id="dashboard-project" v-model.number="selectedProjectId" @change="onProjectChange">
+          <option v-for="project in store.projects" :key="project.id" :value="project.id">
+            {{ project.name }} · {{ project.slug }}
+          </option>
+        </select>
       </div>
+
+      <dl class="meta-grid compact">
+        <div><dt>项目</dt><dd>{{ activeProject?.name }}</dd></div>
+        <div><dt>slug</dt><dd>{{ activeProject?.slug }}</dd></div>
+        <div><dt>团队</dt><dd>{{ teamLabel }} · spawn={{ team?.spawn_supported ? 'true' : 'false(不伪造)' }}</dd></div>
+        <div><dt>board</dt><dd>{{ activeProject?.board_slug ?? '未绑定' }}</dd></div>
+        <div><dt>看板状态</dt><dd>{{ store.projection?.status ?? '读取中' }}</dd></div>
+      </dl>
+
+      <footer class="card-foot">
+        <RouterLink :to="nextAction.to" class="btn btn-primary">{{ nextAction.label }}</RouterLink>
+        <RouterLink :to="`/projects/${activeProject?.id}`" class="btn btn-ghost">
+          <Icon name="projects" :size="17" />
+          打开项目 IDE
+        </RouterLink>
+      </footer>
     </article>
 
-    <aside class="card hero-signals">
-      <div class="signal-list">
-        <div class="signal">
-          <strong>API / SQLite</strong>
-          <span class="pill-badge status-dot" :class="healthTone">{{ healthLabel }}</span>
-        </div>
-        <div class="signal">
-          <strong>Hermes Kanban</strong>
-          <span class="pill-badge status-dot" :class="projectionTone">{{ projectionLabel }}</span>
-        </div>
-        <div class="signal">
-          <strong>Board</strong>
-          <span>{{ store.projection?.board ?? 'default' }} · 只读</span>
-        </div>
-        <div class="signal">
-          <strong>ExecutionAdapter</strong>
-          <span class="pill-badge status-dot" :class="executionTone">{{ executionLabel }}</span>
-        </div>
-      </div>
-    </aside>
-
-    <section class="stats-grid" aria-label="控制面统计">
-      <article v-for="card in statCards" :key="card.label" class="card stat-card">
+    <section class="stats-grid" aria-label="当前项目统计">
+      <article v-for="card in projectStats" :key="card.label" class="card stat-card">
         <strong>{{ card.value }}</strong>
         <span>{{ card.label }}</span>
       </article>
     </section>
 
-    <div class="dashboard-columns">
-      <article class="card">
-        <header class="card-head">
-          <h3>Hermes Kanban 适配器</h3>
-          <span class="pill-badge status-dot" :class="projectionTone">{{ projectionLabel }}</span>
-        </header>
-        <dl class="meta-grid compact">
-          <div><dt>board</dt><dd>{{ store.projection?.board ?? 'default' }}</dd></div>
-          <div><dt>status</dt><dd>{{ store.projection?.status ?? '读取中' }}</dd></div>
-          <div><dt>任务总数</dt><dd>{{ store.projection?.counts.total ?? 0 }}</dd></div>
-          <div><dt>需要你</dt><dd>{{ store.projection?.counts.needs_you ?? 0 }} · blocked/H闸门</dd></div>
-        </dl>
-
-      </article>
-
-      <article class="card">
-        <header class="card-head">
-          <h3>执行适配器</h3>
-          <small>ExecutionAdapter</small>
-        </header>
-        <dl class="meta-grid compact">
-          <div><dt>默认 backend</dt><dd>{{ store.executionConfig?.default_backend ?? 'hermes' }}</dd></div>
-          <div><dt>允许 backend</dt><dd>{{ store.executionConfig?.allowed_backends.join(' · ') ?? 'hermes' }}</dd></div>
-          <div><dt>OpenHands opt-in</dt><dd>{{ store.executionConfig?.openhands.enabled_for_execution ? '开启' : '关闭（默认）' }}</dd></div>
-          <div><dt>会话密钥</dt><dd>{{ store.executionConfig?.openhands.session_key_configured ? '已配置（不回显）' : '未配置 → 不可创建外部会话' }}</dd></div>
-        </dl>
-
-      </article>
-    </div>
-
-    <article class="card integration-card">
+    <article class="card guide-card">
       <header class="card-head">
-        <h3>GitHub &amp; Cron 集成骨架</h3>
-        <small>Webhook HMAC · git-backed plan</small>
+        <h3>上手入口</h3>
+        <span>{{ store.health?.status ?? '读取中' }}</span>
       </header>
-      <dl class="meta-grid compact">
-        <div><dt>GitHub HMAC</dt><dd>{{ githubConfig?.secret_configured ? '已配置（不回显）' : '未配置 → 503拒绝' }}</dd></div>
-        <div><dt>Webhook接收</dt><dd>{{ githubConfig?.accepting_webhooks ? '开启' : '关闭' }}</dd></div>
-        <div><dt>Delivery台账</dt><dd>{{ githubConfig?.deliveries_total ?? 0 }} · X-GitHub-Delivery dedup</dd></div>
-        <div><dt>CI workflow</dt><dd>{{ githubReadiness?.workflow_exists ? ((githubReadiness.jobs ?? []).join(' · ') || 'jobs未声明') : '缺失' }}</dd></div>
-        <div><dt>Ruleset</dt><dd>{{ githubReadiness?.ruleset_exists ? (githubReadiness.required_checks_match ? 'valid · checks匹配' : 'invalid · checks不匹配') : '缺失' }}</dd></div>
-        <div><dt>Remote / Actions</dt><dd>{{ githubReadiness?.remote_configured ? '已配 remote · 未验绿证' : '本地骨架 · 未推送远端' }} · green={{ githubReadiness?.actions_green ? 'true' : 'false(不伪造)' }}</dd></div>
-        <div><dt>Cron plan</dt><dd>{{ cronLabel }}</dd></div>
-        <div><dt>计划条数</dt><dd>{{ cronPlan?.count ?? 0 }}</dd></div>
-        <div><dt>Runner</dt><dd>{{ cronPlan?.runner_enabled ? '启用' : '未启用（只解析）' }}</dd></div>
-      </dl>
-
+      <footer class="card-foot">
+        <RouterLink to="/settings" class="btn btn-ghost">设置与全部入口</RouterLink>
+        <a href="/docs-site/guide/index.html" target="_blank" rel="noreferrer" class="btn btn-ghost">使用指南</a>
+      </footer>
     </article>
+  </template>
 
-    <article class="card registry-card">
-      <header class="card-head">
-        <h3>Model &amp; Agent registry</h3>
-        <small>M2 control-plane skeleton</small>
-      </header>
-      <dl class="meta-grid compact">
-        <div><dt>模型 profiles</dt><dd>{{ modelsRegistry?.count ?? 0 }} · local-only</dd></div>
-        <div><dt>首个 profile</dt><dd>{{ modelsRegistry?.items[0]?.name ?? '未登记' }}</dd></div>
-        <div><dt>模型精度</dt><dd>{{ modelsRegistry?.items[0]?.precision ?? '—' }}</dd></div>
-        <div><dt>Agent 模板</dt><dd>{{ agentTemplates?.count ?? 0 }} · 六角色</dd></div>
-        <div><dt>Spawn supported</dt><dd>{{ agentTemplates?.spawn_supported ? '是' : '否（不伪建 worker）' }}</dd></div>
-      </dl>
-
-    </article>
-  </section>
+  <article v-else class="card empty-state">
+    <strong>还没有项目</strong>
+    <RouterLink to="/projects" class="btn btn-primary">新建第一个项目</RouterLink>
+  </article>
 </template>

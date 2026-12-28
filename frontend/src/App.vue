@@ -15,12 +15,10 @@ const isLoginRoute = computed(() => route.path === '/login');
 
 const navItems = [
   { label: '总览', path: '/dashboard', icon: 'home' },
-  { label: '项目', path: '/projects', icon: 'projects' },
-  { label: '文档', path: '/docs', icon: 'docs' },
-  { label: '特性', path: '/features', icon: 'features' },
+  { label: '项目IDE', path: '/projects', icon: 'projects' },
   { label: '看板', path: '/board', icon: 'board' },
-  { label: '执行', path: '/execution', icon: 'execution' },
-  { label: '智能体', path: '/agents', icon: 'features' },
+  { label: 'Chat', path: '/execution', icon: 'chat' },
+  { label: '设置', path: '/settings', icon: 'settings' },
 ];
 
 const statusLabel = computed(() => {
@@ -127,6 +125,8 @@ watch(() => route.path, async (path) => {
         </RouterLink>
         <div class="side-footer">
           <a href="/docs-site/" target="_blank" rel="noreferrer">Docs site</a>
+          <span class="sep">·</span>
+          <a href="/docs-site/guide/index.html" target="_blank" rel="noreferrer">使用指南</a>
           <span class="sep">·</span>
           <a href="/docs" target="_blank" rel="noreferrer">OpenAPI</a>
           <span class="sep">·</span>

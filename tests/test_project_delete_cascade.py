@@ -4,6 +4,9 @@ import json
 import sqlite3
 from pathlib import Path
 
+import pytest
+from app.hermes_lifecycle import _hermes_bin
+
 
 def _register(client, username: str = "delete-owner", nickname: str = "删除主"):
     response = client.post(
@@ -15,6 +18,8 @@ def _register(client, username: str = "delete-owner", nickname: str = "删除主
 
 
 def test_hard_project_delete_cascades_workspace_and_db(client, tmp_path, monkeypatch):
+    if not Path(_hermes_bin()).exists():
+        pytest.skip("Hermes CLI unavailable on hosted CI")
     monkeypatch.setenv("PROJECT_BASE_ROOT", str(tmp_path / "projects"))
     account = _register(client, "hard-delete-owner", "Hard Delete")
     project_response = client.post(

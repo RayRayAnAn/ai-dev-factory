@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from sqlmodel import Session, select
 
@@ -118,6 +118,64 @@ def gate_decisions(session: Session, feature_id: int, plan_key: str) -> dict[str
         )
     ).all()
     return {row.gate_code: row for row in rows}
+
+def sync_draft_gate_states(
+    session: Session, feature_id: Optional[int] = None
+) -> tuple[int, dict[str, int]]:
+    """Derive gate_state from existing human decisions; never creates approvals."""
+    query = select(FeatureTaskDraft)
+    if feature_id is not None:
+        query = query.where(FeatureTaskDraft.feature_id == feature_id)
+    tasks = session.exec(query.order_by(FeatureTaskDraft.id)).all()
+    changed = 0
+    by_feature: dict[str, int] = {}
+    for task in tasks:
+        decisions = gate_decisions(session, task.feature_id, task.plan_key)
+        h1_approved = "H1" in decisions or bool(task.approved_by_human)
+        h2_approved = "H2" in decisions
+        gate_state = (
+            "h1_approved_h2_approved"
+            if h1_approved and h2_approved
+            else "h1_approved_h2_pending"
+            if h1_approved
+            else "h1_pending_h2_pending"
+        )
+        if task.gate_state != gate_state:
+            task.gate_state = gate_state
+            session.add(task)
+            changed += 1
+        if h1_approved and not task.approved_by_human:
+            task.approved_by_human = True
+            session.add(task)
+        if "H1" in decisions:
+            task.reviewer_name = decisions["H1"].reviewer_name
+            session.add(task)
+        key = str(task.feature_id)
+        by_feature[key] = by_feature.get(key, 0) + (1 if task.gate_state == gate_state else 0)
+    return changed, by_feature
+
+
+@router.post("/sync-gates")
+def sync_feature_gate_states(
+    feature_id: Optional[int] = Query(default=None),
+    session: Session = Depends(get_session),
+):
+    """Backfill stale FeatureTaskDraft.gate_state from real H1/H2 decisions only."""
+    if feature_id is not None:
+        feature = session.get(Feature, feature_id)
+        if feature is None:
+            raise HTTPException(status_code=404, detail="Feature不存在")
+    changed, by_feature = sync_draft_gate_states(session, feature_id)
+    session.commit()
+    record_audit(
+        "feature_gate_sync",
+        actor="system:gate_backfill",
+        role="admin",
+        target_type="feature" if feature_id is not None else "system",
+        target_id=feature_id,
+        detail={"changed_drafts": changed, "by_feature": by_feature},
+    )
+    return {"status": "synced", "changed_drafts": changed, "by_feature": by_feature}
 
 
 def dispatch_state() -> dict[str, str]:

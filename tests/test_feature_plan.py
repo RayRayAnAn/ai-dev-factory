@@ -1,5 +1,10 @@
 import json
 
+from sqlmodel import Session, select
+
+from app.db import engine
+from app.models import FeatureTaskDraft
+
 WORKSPACE = "/Users/rayray/staging_ai_dev/ai-dev-factory-v0.1"
 EXPECTED_ROLES = ["dev-ray", "product-manager", "dev-master", "test-master", "code-reviewer", "ci-runner"]
 
@@ -138,3 +143,34 @@ def test_h1_and_h2_recorded_but_still_not_dispatched(client):
     assert all(item["gate_state"] == "h1_approved_h2_approved" for item in latest["items"])
     assert latest["dispatch"]["state"] == "not_dispatched"
     assert all("task_id" not in item for item in latest["items"])
+
+
+def test_sync_gates_backfills_stale_drafts(client):
+    feature_id = seed_feature(client)
+    created = client.post(f"/api/features/{feature_id}/plan", json={})
+    assert created.status_code == 201
+    h1 = client.post(f"/api/features/{feature_id}/plan/H1", json={"reviewer_name": "ray"})
+    assert h1.status_code == 200
+    h2 = client.post(f"/api/features/{feature_id}/plan/H2", json={"reviewer_name": "review-master"})
+    assert h2.status_code == 200
+
+    with Session(engine) as session:
+        tasks = session.exec(
+            select(FeatureTaskDraft).where(FeatureTaskDraft.feature_id == feature_id)
+        ).all()
+        assert len(tasks) == 6
+        for task in tasks:
+            task.gate_state = "h1_pending_h2_pending"
+            task.approved_by_human = False
+            session.add(task)
+        session.commit()
+
+    synced = client.post(f"/api/features/sync-gates?feature_id={feature_id}")
+    assert synced.status_code == 200
+    body = synced.json()
+    assert body["status"] == "synced"
+    assert body["changed_drafts"] == 6
+
+    latest = client.get(f"/api/features/{feature_id}/plan").json()
+    assert all(item["gate_state"] == "h1_approved_h2_approved" for item in latest["items"])
+    assert latest["dispatch"]["state"] == "not_dispatched"

@@ -19,7 +19,7 @@ onMounted(async () => {
   if (!store.projects.length) await store.loadProjects(true);
   selectedProjectId.value = store.projects[0]?.id ?? null;
   await loadTeam();
-  if (!store.projection) void store.loadProjection(true);
+  await store.loadProjection(true, activeProject.value?.board_slug ?? undefined);
 });
 
 async function loadTeam(): Promise<void> {
@@ -39,6 +39,7 @@ async function loadTeam(): Promise<void> {
 
 async function onProjectChange(): Promise<void> {
   await loadTeam();
+  await store.loadProjection(true, activeProject.value?.board_slug ?? undefined);
 }
 
 const activeProject = computed(() =>

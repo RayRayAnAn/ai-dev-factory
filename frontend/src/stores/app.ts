@@ -110,9 +110,10 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
-  async function loadProjection(quiet = false): Promise<boolean> {
+  async function loadProjection(quiet = false, project?: string): Promise<boolean> {
     try {
-      projection.value = await fetchJson<Projection>('/api/cards/projection');
+      const query = project ? `?project=${encodeURIComponent(project)}` : '';
+      projection.value = await fetchJson<Projection>(`/api/cards/projection${query}`);
       return true;
     } catch (err) {
       if (!quiet) notify(`Board投影刷新失败：${(err as Error).message}`, 'error');

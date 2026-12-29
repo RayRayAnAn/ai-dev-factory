@@ -5,8 +5,10 @@ import { useAppStore } from '../stores/app.ts';
 
 const store = useAppStore();
 
-onMounted(() => {
-  if (!store.projection) store.loadProjection();
+onMounted(async () => {
+  if (!store.projects.length) await store.loadProjects(true);
+  const board = store.projects.find((project) => project.board_slug)?.board_slug ?? '';
+  await store.loadProjection(false, board || undefined);
 });
 
 const groupOrder = computed(() => [

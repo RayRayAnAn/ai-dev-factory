@@ -1,0 +1,447 @@
+{
+  "username": "authdemo739841",
+  "projectId": 2,
+  "planClicked": true,
+  "audits": [
+    {
+      "label": "dashboard",
+      "width": 768,
+      "screenshot": "/private/tmp/v028-usability-shots/usability-dashboard-768.png",
+      "innerWidth": 768,
+      "bodyScroll": 768,
+      "htmlScroll": 768,
+      "overflowX": false,
+      "sideNavLinks": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "tabbarItems": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "visibleButtons": [
+        "登出"
+      ],
+      "buttonCount": 1,
+      "longParagraphs": [],
+      "alerts": []
+    },
+    {
+      "label": "dashboard",
+      "width": 375,
+      "screenshot": "/private/tmp/v028-usability-shots/usability-dashboard-375.png",
+      "innerWidth": 375,
+      "bodyScroll": 375,
+      "htmlScroll": 375,
+      "overflowX": false,
+      "sideNavLinks": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "tabbarItems": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "visibleButtons": [
+        "登出"
+      ],
+      "buttonCount": 1,
+      "longParagraphs": [],
+      "alerts": []
+    },
+    {
+      "label": "projects",
+      "width": 768,
+      "screenshot": "/private/tmp/v028-usability-shots/usability-projects-768.png",
+      "innerWidth": 768,
+      "bodyScroll": 768,
+      "htmlScroll": 768,
+      "overflowX": false,
+      "sideNavLinks": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "tabbarItems": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "visibleButtons": [
+        "登出",
+        "＋ 新建项目"
+      ],
+      "buttonCount": 2,
+      "longParagraphs": [],
+      "alerts": []
+    },
+    {
+      "label": "projects",
+      "width": 375,
+      "screenshot": "/private/tmp/v028-usability-shots/usability-projects-375.png",
+      "innerWidth": 375,
+      "bodyScroll": 375,
+      "htmlScroll": 375,
+      "overflowX": false,
+      "sideNavLinks": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "tabbarItems": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "visibleButtons": [
+        "登出",
+        "＋ 新建项目"
+      ],
+      "buttonCount": 2,
+      "longParagraphs": [],
+      "alerts": []
+    },
+    {
+      "label": "project-ide-overview",
+      "width": 768,
+      "screenshot": "/private/tmp/v028-usability-shots/usability-project-ide-overview-768.png",
+      "innerWidth": 768,
+      "bodyScroll": 768,
+      "htmlScroll": 768,
+      "overflowX": false,
+      "sideNavLinks": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "tabbarItems": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "visibleButtons": [
+        "登出",
+        "总览",
+        "代码",
+        "文档",
+        "团队",
+        "Git",
+        "任务",
+        "Chat",
+        "终端",
+        "Archive 项目（默认可恢复）",
+        "硬删项目（typed slug → Hermes cascade）"
+      ],
+      "buttonCount": 11,
+      "longParagraphs": [
+        "/Users/rayray/projects-e2e-v025/7/ux-audit-v027 · board 未接线（P2）"
+      ],
+      "alerts": []
+    },
+    {
+      "label": "project-ide-code",
+      "width": 768,
+      "screenshot": "/private/tmp/v028-usability-shots/usability-project-ide-code-768.png",
+      "innerWidth": 768,
+      "bodyScroll": 768,
+      "htmlScroll": 768,
+      "overflowX": false,
+      "sideNavLinks": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "tabbarItems": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "visibleButtons": [
+        "登出",
+        "总览",
+        "代码",
+        "文档",
+        "团队",
+        "Git",
+        "任务",
+        "Chat",
+        "终端",
+        "← 上级",
+        "DIR\ndocs\n416B"
+      ],
+      "buttonCount": 11,
+      "longParagraphs": [
+        "/Users/rayray/projects-e2e-v025/7/ux-audit-v027 · board 未接线（P2）"
+      ],
+      "alerts": []
+    },
+    {
+      "label": "project-ide-overview",
+      "width": 375,
+      "screenshot": "/private/tmp/v028-usability-shots/usability-project-ide-overview-375.png",
+      "innerWidth": 375,
+      "bodyScroll": 375,
+      "htmlScroll": 375,
+      "overflowX": false,
+      "sideNavLinks": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "tabbarItems": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "visibleButtons": [
+        "登出",
+        "总览",
+        "代码",
+        "文档",
+        "团队",
+        "Git",
+        "任务",
+        "Chat",
+        "终端",
+        "Archive 项目（默认可恢复）",
+        "硬删项目（typed slug → Hermes cascade）"
+      ],
+      "buttonCount": 11,
+      "longParagraphs": [
+        "/Users/rayray/projects-e2e-v025/7/ux-audit-v027 · board 未接线（P2）"
+      ],
+      "alerts": []
+    },
+    {
+      "label": "features",
+      "width": 768,
+      "screenshot": "/private/tmp/v028-usability-shots/usability-features-768.png",
+      "innerWidth": 768,
+      "bodyScroll": 768,
+      "htmlScroll": 768,
+      "overflowX": false,
+      "sideNavLinks": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "tabbarItems": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "visibleButtons": [
+        "登出",
+        "＋ 新建 Feature",
+        "生成六角色任务计划（不派发）",
+        "评审通过 → 待派发",
+        "记录 H1 人工确认",
+        "记录 H2 人工确认",
+        "生成六角色任务计划（不派发）",
+        "评审通过 → 待派发",
+        "×"
+      ],
+      "buttonCount": 9,
+      "longParagraphs": [],
+      "alerts": []
+    },
+    {
+      "label": "features",
+      "width": 375,
+      "screenshot": "/private/tmp/v028-usability-shots/usability-features-375.png",
+      "innerWidth": 375,
+      "bodyScroll": 375,
+      "htmlScroll": 375,
+      "overflowX": false,
+      "sideNavLinks": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "tabbarItems": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "visibleButtons": [
+        "登出",
+        "＋ 新建 Feature",
+        "生成六角色任务计划（不派发）",
+        "评审通过 → 待派发",
+        "记录 H1 人工确认",
+        "记录 H2 人工确认",
+        "生成六角色任务计划（不派发）",
+        "评审通过 → 待派发",
+        "×"
+      ],
+      "buttonCount": 9,
+      "longParagraphs": [],
+      "alerts": []
+    },
+    {
+      "label": "docs",
+      "width": 768,
+      "screenshot": "/private/tmp/v028-usability-shots/usability-docs-768.png",
+      "innerWidth": 768,
+      "bodyScroll": 768,
+      "htmlScroll": 768,
+      "overflowX": false,
+      "sideNavLinks": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "tabbarItems": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "visibleButtons": [
+        "登出",
+        "＋ 新建文档",
+        "＋ 新建文档",
+        "×"
+      ],
+      "buttonCount": 4,
+      "longParagraphs": [],
+      "alerts": []
+    },
+    {
+      "label": "board",
+      "width": 768,
+      "screenshot": "/private/tmp/v028-usability-shots/usability-board-768.png",
+      "innerWidth": 768,
+      "bodyScroll": 768,
+      "htmlScroll": 768,
+      "overflowX": false,
+      "sideNavLinks": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "tabbarItems": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "visibleButtons": [
+        "登出",
+        "×"
+      ],
+      "buttonCount": 2,
+      "longParagraphs": [
+        "BOARD PROJECTION · READ ONLY",
+        "已连接 default，但当前 board 无任务；空态是真实结果。"
+      ],
+      "alerts": []
+    },
+    {
+      "label": "settings",
+      "width": 768,
+      "screenshot": "/private/tmp/v028-usability-shots/usability-settings-768.png",
+      "innerWidth": 768,
+      "bodyScroll": 768,
+      "htmlScroll": 768,
+      "overflowX": false,
+      "sideNavLinks": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "tabbarItems": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "visibleButtons": [
+        "登出",
+        "×"
+      ],
+      "buttonCount": 2,
+      "longParagraphs": [],
+      "alerts": []
+    },
+    {
+      "label": "settings",
+      "width": 375,
+      "screenshot": "/private/tmp/v028-usability-shots/usability-settings-375.png",
+      "innerWidth": 375,
+      "bodyScroll": 375,
+      "htmlScroll": 375,
+      "overflowX": false,
+      "sideNavLinks": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "tabbarItems": [
+        "总览",
+        "项目IDE",
+        "看板",
+        "Chat",
+        "设置"
+      ],
+      "visibleButtons": [
+        "登出",
+        "×"
+      ],
+      "buttonCount": 2,
+      "longParagraphs": [],
+      "alerts": []
+    }
+  ]
+}

@@ -324,5 +324,5 @@ A账号登录→建项目“电商后台”+GitHub URL→docs00–08落盘→选
 - **P1 truth**：新建项目创建时 pin `board_slug=(payload.board_slug or slug)`；H1/H2 批准时同步 `FeatureTaskDraft.gate_state`（h1_pending_h2_pending→h1_approved_h2_pending→h1_approved_h2_approved）；`ProjectCreate.board_slug` 字段补齐；测试补 board_slug/gate_state 断言。
 - **本地验证**：pytest **128 passed /1 warning /8.15s**；frontend build exit0，73 modules **JS214.54kB/CSS35.39kB/627ms**；`git diff --check=0`。
 - **版本对齐**：`APP_VERSION=0.28-product-ia-dev`，main title/version、README header与health行同步。
-- **交付进行中**：本地 commit `254cfeaa13e83e7ba4c025bbab39fab3490d4518` 已推送分支并创建 PR#13；首轮 hosted CI `backend-tests` 因 Ubuntu runner 无 Hermes CLI，cascade test真实报 FileNotFoundError；已补 `pytest.skip` guard 并等待新一轮 CI。PR/CI/live/e2e与375/768 WebKit验收仍未完成，不伪称已上线。
+- **已交付并上线**：PR#13 guard commit `281b293ea065b52898fa259229e533a00ac2cee2` 对应 CI run `52279182326`，四 job（backend-tests/frontend-build/docs-build/secret-scan）全 success；squash merge 后 main=`936dc4a5ae52f4313988877fc372d92e7aa347af`，本地 HEAD=origin/main、clean0；live 8089 / e2e 8094 `/api/health` 均 version=`0.28-product-ia-dev`、db_healthy=true，启动日志确认 startup complete。375/768 WebKit验收已跑13视图 overflowX=false/alerts=0，report `/docs-site/evidence/v028-usability-report.json`。
 

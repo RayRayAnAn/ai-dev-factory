@@ -378,8 +378,15 @@
       ],
       "buttonCount": 2,
       "longParagraphs": [
-        "BOARD PROJECTION · READ ONLY",
-        "已连接 default，但当前 board 无任务；空态是真实结果。"
+        "已连接 v025-complete · 8张真实任务",
+        "#t_2e59dc1b · a1p1v025completedevmaster4",
+        "#t_68e918cd · a1p1v025completecirunner7",
+        "#t_88ff7855 · a1p1v025completecodereviewer6",
+        "#t_a2a35a17 · a1p1v025completecirunner7",
+        "#t_112e0330 · a1p1v025completedevmaster4",
+        "#t_6f0a81fc · a1p1v025completetestmaster5",
+        "#t_32cee433 · a1p1v025completedevray2",
+        "#t_5c6d7333 · a1p1v025completeproductmanager3"
       ],
       "alerts": []
     },

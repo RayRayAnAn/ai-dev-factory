@@ -27,7 +27,7 @@ const connectionText = computed(() => {
   if (!store.projection) return '正在读取 Hermes Kanban DB…';
   const status = store.projection.status;
   if (status === 'ok') return `已连接 ${store.projection.board} · ${store.projection.counts.total}张真实任务`;
-  if (status === 'connected_empty') return `已连接 ${store.projection.board}，但当前 board 无任务；空态是真实结果。`;
+  if (status === 'connected_empty') return `已连接 ${store.projection.board} · 0张任务`;
   if (status === 'adapter_unavailable') return store.projection.reason ?? 'Hermes Kanban DB 不可用';
   if (status === 'schema_mismatch') return store.projection.reason ?? 'Hermes schema 不匹配';
   return store.projection.reason ?? '投影读取异常';
@@ -57,7 +57,6 @@ function taskMeta(task: ProjectionTask) {
 <template>
   <section class="page-head">
     <div>
-      <p class="kicker">BOARD PROJECTION · READ ONLY</p>
       <h1>Hermes Kanban 投影</h1>
 
     </div>
@@ -107,11 +106,8 @@ function taskMeta(task: ProjectionTask) {
           </footer>
         </article>
       </div>
-      <p v-else class="muted">该分组暂无任务。</p>
     </article>
   </div>
 
-  <footer class="card-foot">
-    投影只读 Hermes tasks/task_comments；comment/unblock 仍需 owner 经 /kanban 或 RBAC API，不在本页直接写 DB。
-  </footer>
+
 </template>

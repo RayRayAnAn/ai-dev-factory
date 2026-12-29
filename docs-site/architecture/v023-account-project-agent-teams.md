@@ -326,3 +326,12 @@ A账号登录→建项目“电商后台”+GitHub URL→docs00–08落盘→选
 - **版本对齐**：`APP_VERSION=0.28-product-ia-dev`，main title/version、README header与health行同步。
 - **已交付并上线**：PR#13 guard commit `281b293ea065b52898fa259229e533a00ac2cee2` 对应 CI run `52279182326`，四 job（backend-tests/frontend-build/docs-build/secret-scan）全 success；squash merge 后 main=`936dc4a5ae52f4313988877fc372d92e7aa347af`，本地 HEAD=origin/main、clean0；live 8089 / e2e 8094 `/api/health` 均 version=`0.28-product-ia-dev`、db_healthy=true，启动日志确认 startup complete。375/768 WebKit验收已跑13视图 overflowX=false/alerts=0，report `/docs-site/evidence/v028-usability-report.json`。
 
+## 28. P1 truth sync：gate_state backfill + project-scoped Kanban projection
+
+- **Backend**：`POST /api/features/sync-gates` 只从真实 H1/H2 decisions 推导 `FeatureTaskDraft.gate_state`，不创建新批准；test fixture 6 stale drafts → `h1_approved_h2_approved`，dispatch仍not_dispatched；pytest **129 passed/1 warning/8.35s**。
+- **交付**：PR#15 HEAD `981bc5c2ec4150...`，CI run `52419997719` 四job全success；squash merge main=`8040b0b...`，live/e2e重启后 `/api/health` version=`0.28-product-ia-dev`、db_healthy=true。
+- **批量回写实测**：live `/api/features/sync-gates` changed_drafts=**18**，e2e=**12**；gate分布 live `approved/approved 12 + approved/pending 6 + pending 12`，e2e `6 + 6 + 30`。仅真实决定覆盖的 drafts更新；其余pending为诚实真值，不伪称全部30/18已批准。
+- **Project投影**：`GET /api/cards/projection?project=v025-complete` live/e2e均 status=ok、board=`v025-complete`、total **8**、status_counts `{done:8}`；前端 `loadProjection(quiet, project)` 按当前项目`board_slug`请求，Dashboard/Board切换时刷新。
+- **UI证据**：隔离 e2e 夹具项目 `p1-board-truth-demo`（owner account7）绑定真实 board v025-complete；WebKit Board 768显示“已连接v025-complete · 8张真实任务”及八个真实 task_id/profile；截图 `/docs-site/evidence/v028-p1-board-done8.png`。业务创建API对viewer账户403，未伪称生产一步建项目。
+- **审计**：375/768 13视图 overflowX=false/alerts=0；report `/docs-site/evidence/v028-usability-report.json`。
+

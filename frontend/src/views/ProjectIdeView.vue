@@ -505,16 +505,16 @@ function fileSize(bytes: number) {
   <p v-if="message" class="alert-card">{{ message }}</p>
 
   <div class="pane-groups">
-    <section class="pane-group" role="tablist" aria-label="Workspace tabs">
-      <span class="pane-group-label">WORKSPACE</span>
+    <section class="pane-group" role="tablist" aria-label="工作区标签页">
+      <span class="pane-group-label">工作区</span>
       <button class="pane-tab" :class="{ active: tab === 'overview' }" type="button" role="tab" @click="tab = 'overview'">总览</button>
       <button class="pane-tab" :class="{ active: tab === 'code' }" type="button" role="tab" @click="tab = 'code'">代码</button>
       <button class="pane-tab" :class="{ active: tab === 'docs' }" type="button" role="tab" @click="tab = 'docs'">文档</button>
       <button class="pane-tab" :class="{ active: tab === 'team' }" type="button" role="tab" @click="tab = 'team'">团队</button>
       <button class="pane-tab" :class="{ active: tab === 'git' }" type="button" role="tab" @click="tab = 'git'">Git</button>
     </section>
-    <section class="pane-group" role="tablist" aria-label="Delivery tabs">
-      <span class="pane-group-label">DELIVERY</span>
+    <section class="pane-group" role="tablist" aria-label="交付标签页">
+      <span class="pane-group-label">交付</span>
       <button class="pane-tab" :class="{ active: tab === 'tasks' }" type="button" role="tab" @click="tab = 'tasks'">任务</button>
       <button class="pane-tab" :class="{ active: tab === 'chat' }" type="button" role="tab" @click="tab = 'chat'">Chat</button>
       <button class="pane-tab" :class="{ active: tab === 'terminal' }" type="button" role="tab" @click="tab = 'terminal'">终端</button>
@@ -525,9 +525,9 @@ function fileSize(bytes: number) {
     <article class="card">
       <header class="card-head"><h3>项目身份</h3><span class="pill-badge status-dot badge-ok">{{ project?.default_branch ?? 'main' }}</span></header>
       <dl v-if="project" class="meta-grid compact">
-        <div><dt>slug</dt><dd>{{ project.slug }}</dd></div>
+        <div><dt>项目标识</dt><dd>{{ project.slug }}</dd></div>
         <div><dt>项目目录</dt><dd>{{ workspaceStatus(project.workspace_root) }}</dd></div>
-        <div><dt>repo</dt><dd>{{ project.repo_owner ?? '未配置' }} / {{ project.repo_name ?? '未配置' }}</dd></div>
+        <div><dt>远程仓库</dt><dd>{{ project.repo_owner ?? '未配置' }} / {{ project.repo_name ?? '未配置' }}</dd></div>
         <div><dt>看板</dt><dd>{{ boardLabel(project.board_slug) }}</dd></div>
       </dl>
       <section class="stats-grid">

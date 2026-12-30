@@ -28,6 +28,22 @@
   flex: 1 1 auto;
 }
 
+.list-stack {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: .75rem;
+}
+
+.entity-card .list-row,
+.list-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: .75rem 1rem;
+  flex-wrap: wrap;
+}
+
 .entity-card .list-row {
   overflow-wrap: anywhere;
 }

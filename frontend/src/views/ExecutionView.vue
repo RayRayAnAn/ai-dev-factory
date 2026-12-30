@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import ChatPane from '../components/ChatPane.vue';
 import TerminalDrawer from '../components/TerminalDrawer.vue';
 import { fetchJson } from '../api.ts';
 import type { ExecutionEvent, ExecutionSession } from '../types.ts';
@@ -12,7 +11,8 @@ const selectedId = ref<number | null>(null);
 const events = ref<ExecutionEvent[]>([]);
 const loadingSessions = ref(false);
 const loadingEvents = ref(false);
-const subTab = ref<'sessions' | 'chat' | 'terminal'>('sessions');
+const subTab = ref<'sessions' | 'terminal'>('sessions');
+const executionProjectId = computed(() => store.projects[0]?.id ?? null);
 
 onMounted(async () => {
   if (!store.projects.length) await store.loadProjects(true);
@@ -105,7 +105,7 @@ function payloadText(event: ExecutionEvent) {
 <template>
   <section class="page-head">
     <div>
-      <h1>聊天与执行通道</h1>
+      <h1>执行会话与终端</h1>
     </div>
   </section>
 
@@ -118,14 +118,6 @@ function payloadText(event: ExecutionEvent) {
       :aria-selected="subTab === 'sessions'"
       @click="subTab = 'sessions'"
     >会话记录</button>
-    <button
-      class="pane-tab"
-      :class="{ active: subTab === 'chat' }"
-      type="button"
-      role="tab"
-      :aria-selected="subTab === 'chat'"
-      @click="subTab = 'chat'"
-    >项目聊天</button>
     <button
       class="pane-tab"
       :class="{ active: subTab === 'terminal' }"
@@ -227,6 +219,9 @@ function payloadText(event: ExecutionEvent) {
     </article>
   </template>
 
-  <ChatPane v-else-if="subTab === 'chat'" />
-  <TerminalDrawer v-else :project-id="store.projects[0]?.id ?? 1" />
+  <TerminalDrawer v-if="subTab === 'terminal' && executionProjectId" :project-id="executionProjectId" />
+  <section v-else-if="subTab === 'terminal'" class="empty-state">
+    <strong>只读终端需先进入项目</strong>
+    <p class="muted">选中项目后才能使用只读终端；当前没有可用项目。</p>
+  </section>
 </template>

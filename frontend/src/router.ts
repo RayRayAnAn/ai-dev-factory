@@ -27,7 +27,7 @@ const router = createRouter({
     { path: '/agents', component: AgentsView, meta: { label: '智能体' } },
     { path: '/login', component: AccountView, meta: { label: '账号登录' } },
     { path: '/role-templates', component: RoleTemplatesView, meta: { label: '角色模板' } },
-    { path: '/settings', component: SettingsView, meta: { label: '设置' } },
+    { path: '/settings', component: SettingsView, meta: { label: '全部入口' } },
   ],
 });
 

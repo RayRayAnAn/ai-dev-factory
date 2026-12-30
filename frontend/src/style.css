@@ -1386,3 +1386,104 @@ textarea::placeholder {
   font-size: .95rem;
   line-height: 1.2;
 }
+
+.hub-groups {
+  display: grid;
+  gap: clamp(.95rem, 2vw, 1.35rem);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 768px) {
+  .hub-groups {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+  .content > .hub-groups {
+    flex: 1 0 auto;
+    align-content: center;
+  }
+  .content > .board-grid {
+    flex: 1 0 auto;
+    align-content: center;
+  }
+}
+
+.hub-group {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.hub-links {
+  display: grid;
+  gap: .45rem;
+  margin-top: clamp(.75rem, 1.8vw, 1.05rem);
+}
+
+.hub-link {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  min-height: 44px;
+  text-align: left;
+}
+
+.advanced-panel {
+  margin-top: clamp(.85rem, 2vw, 1.15rem);
+  border: 1px solid var(--line);
+  border-radius: .8rem;
+  background: var(--surface);
+}
+
+.advanced-panel > summary {
+  padding: .72rem 1rem;
+  color: var(--muted);
+  font-size: clamp(.78rem, 2vw, .92rem);
+  cursor: pointer;
+}
+
+.advanced-panel[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+
+.advanced-panel .card {
+  margin: clamp(.65rem, 1.6vw, .95rem);
+}
+
+.board-skeleton .board-section {
+  display: flex;
+  min-width: 0;
+  min-height: clamp(11rem, 22vw, 15rem);
+  flex-direction: column;
+}
+
+.board-empty-note {
+  margin-top: auto;
+  color: var(--muted);
+  font-size: clamp(.78rem, 2vw, .9rem);
+}
+
+.board-next-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: clamp(.85rem, 2vw, 1.15rem);
+}
+
+.session-ledger {
+  display: flex;
+  min-width: 0;
+  margin-top: clamp(.85rem, 2vw, 1.15rem);
+  flex-direction: column;
+}
+
+.session-ledger .empty-state {
+  flex: 1 0 auto;
+  display: grid;
+  place-content: center;
+}
+
+@media (min-width: 768px) {
+  .content > .session-ledger {
+    flex: 1 0 auto;
+  }
+}

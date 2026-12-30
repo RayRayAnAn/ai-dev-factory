@@ -12,6 +12,14 @@ onMounted(async () => {
   await store.loadProjection(false, board || undefined);
 });
 
+const activeBoardProject = computed(() => store.projects.find((project) => project.board_slug));
+
+const nextStep = computed(() => {
+  const project = activeBoardProject.value;
+  if (project) return { to: `/projects/${project.id}`, label: '去项目 Chat 拆任务' };
+  return { to: '/projects', label: '先创建或选择项目' };
+});
+
 const groupOrder = computed(() => [
   { key: 'needs_you' as const, label: store.projection?.group_labels?.needs_you ?? '需要你', tone: 'badge-danger' },
   { key: 'working' as const, label: store.projection?.group_labels?.working ?? '进行中', tone: 'badge-working' },
@@ -28,7 +36,7 @@ const connectionText = computed(() => {
   if (!store.projection) return '正在读取看板数据…';
   const status = store.projection.status;
   if (status === 'ok') return `看板已连接 · ${store.projection.counts.total}张真实任务`;
-  if (status === 'connected_empty') return '看板未绑定任务 · 0张任务';
+  if (status === 'connected_empty') return '看板已连接，当前没有真实任务';
   if (status === 'adapter_unavailable') return store.projection.reason ?? '看板数据暂不可用';
   if (status === 'schema_mismatch') return store.projection.reason ?? '看板数据结构不匹配';
   return store.projection.reason ?? '看板读取异常';
@@ -57,35 +65,28 @@ function taskMeta(task: ProjectionTask) {
 <template>
   <section class="page-head">
     <div>
-
       <h1>团队任务看板</h1>
-
     </div>
   </section>
-
-  <article class="card">
-    <header class="card-head">
-      <h3>连接状态</h3>
-      <span class="pill-badge status-dot" :class="connectionTone">{{ projectionStatusLabel(store.projection?.status) }}</span>
-    </header>
-    <p class="muted">{{ connectionText }}</p>
-    <dl v-if="store.projection" class="meta-grid compact">
-      <div><dt>看板</dt><dd>{{ boardLabel(store.projection.board) }}</dd></div>
-      <div><dt>总计</dt><dd>{{ store.projection.counts.total }}</dd></div>
-      <div><dt>生成时间</dt><dd>{{ new Date(store.projection.generated_at).toLocaleString('zh-CN') }}</dd></div>
-    </dl>
-  </article>
 
   <section v-if="!store.projection" class="empty-state">
     <strong>正在读取看板数据</strong>
     <p class="muted">投影读取中。</p>
   </section>
 
-  <section v-else-if="!hasAnyTasks" class="empty-state">
-    <strong>{{ store.projection.status === 'connected_empty' ? '看板暂无任务' : '看板暂不可用' }}</strong>
+  <div v-else-if="store.projection.status === 'connected_empty' && !hasAnyTasks" class="board-grid board-skeleton">
+    <article v-for="group in groupOrder" :key="`s-${group.key}`" class="card board-section">
+      <header class="group-head">
+        <h2>{{ group.label }}</h2>
+        <span class="pill-badge status-dot" :class="group.tone">0</span>
+      </header>
+      <p class="board-empty-note">暂无任务</p>
+    </article>
+  </div>
 
+  <section v-else-if="!hasAnyTasks" class="empty-state">
+    <strong>看板暂不可用</strong>
     <p class="muted">{{ store.projection.reason ?? '看板数据暂不可用。' }}</p>
-    <RouterLink to="/execution" class="btn btn-ghost">查看执行适配器配置</RouterLink>
   </section>
 
   <div v-else class="board-grid">
@@ -110,5 +111,23 @@ function taskMeta(task: ProjectionTask) {
     </article>
   </div>
 
+  <div v-if="store.projection?.status === 'connected_empty' && !hasAnyTasks" class="board-next-actions">
+    <RouterLink :to="nextStep.to" class="btn btn-primary">{{ nextStep.label }}</RouterLink>
+  </div>
 
+  <details v-if="store.projection" class="advanced-panel">
+    <summary>看板连接诊断</summary>
+    <article class="card">
+      <header class="card-head">
+        <h3>看板数据状态</h3>
+        <span class="pill-badge status-dot" :class="connectionTone">{{ projectionStatusLabel(store.projection.status) }}</span>
+      </header>
+      <p class="muted">{{ connectionText }}</p>
+      <dl class="meta-grid compact">
+        <div><dt>看板标识</dt><dd>{{ boardLabel(store.projection.board) }}</dd></div>
+        <div><dt>任务总数</dt><dd>{{ store.projection.counts.total }}</dd></div>
+        <div><dt>更新时间</dt><dd>{{ new Date(store.projection.generated_at).toLocaleString('zh-CN') }}</dd></div>
+      </dl>
+    </article>
+  </details>
 </template>

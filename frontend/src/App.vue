@@ -18,7 +18,7 @@ const navItems = [
   { label: '项目IDE', path: '/projects', icon: 'projects' },
   { label: '看板', path: '/board', icon: 'board' },
   { label: 'Chat', path: '/execution', icon: 'chat' },
-  { label: '设置', path: '/settings', icon: 'settings' },
+  { label: '全部入口', path: '/settings', icon: 'settings' },
 ];
 
 const statusLabel = computed(() => {

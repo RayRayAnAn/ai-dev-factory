@@ -208,15 +208,17 @@ function tone(feature: Feature) {
               <option :value="null" disabled>选择项目</option>
               <option v-for="project in store.projects" :key="project.id" :value="project.id">{{ project.name }}</option>
             </select>
+            <small class="field-hint">选择 Feature 归属项目；没有可见项目时不能创建。</small>
           </label>
-          <label class="field"><span>标题 *</span><input v-model="form.title" placeholder="Board投影移动端适配" /></label>
-          <label class="field"><span>module</span><input v-model="form.module" placeholder="board（可留空）" /></label>
+          <label class="field"><span>标题 *</span><input v-model="form.title" placeholder="例如：Board 投影移动端适配" /><small class="field-hint">一句话描述要实现的功能。</small></label>
+          <label class="field"><span>所属模块</span><input v-model="form.module" placeholder="例如：board（可留空）" /><small class="field-hint">功能所在模块；留空则仅按标题归类。</small></label>
           <label class="field"><span>优先级</span>
             <select v-model="form.priority">
-              <option value="H">H</option>
-              <option value="M">M</option>
-              <option value="L">L</option>
+              <option value="H">高（H）</option>
+              <option value="M">中（M）</option>
+              <option value="L">低（L）</option>
             </select>
+            <small class="field-hint">影响看板排序与派发顺序。</small>
           </label>
         </div>
         <p v-if="localError" class="form-error">{{ localError }}</p>
@@ -274,7 +276,8 @@ function tone(feature: Feature) {
 
       <div v-if="feature.status === '待审查' || feature.status === '待派发'" class="filter-row">
         <label class="field"><span>评审人 *</span>
-          <input v-model="reviewers[feature.id]" placeholder="实名，如 product-manager" />
+          <input v-model="reviewers[feature.id]" placeholder="填写团队实名，如 product-manager" />
+          <small class="field-hint">用于记录真实评审人，不自动代填。</small>
         </label>
         <button
           v-if="feature.status === '待审查'"
@@ -309,7 +312,8 @@ function tone(feature: Feature) {
         <p class="plan-gates">{{ gateSummary(feature) }}</p>
         <div class="plan-gate-controls">
           <label class="field plan-reviewer-field"><span>人工确认者 *</span>
-            <input v-model="planReviewer" placeholder="填写实名人工确认者，不自动批准" />
+            <input v-model="planReviewer" placeholder="填写团队实名人工确认者，不自动批准" />
+            <small class="field-hint">必须是真人；用于 H1/H2 人工门禁记录。</small>
           </label>
           <div class="plan-gate-buttons">
             <button

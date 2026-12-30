@@ -165,16 +165,18 @@ function toggleDoc(docId: number) {
               <option :value="null" disabled>选择项目</option>
               <option v-for="project in store.projects" :key="project.id" :value="project.id">{{ project.name }}</option>
             </select>
+            <small class="field-hint">选择文档归属项目；没有可见项目时不能创建。</small>
           </label>
           <label class="field"><span>阶段 *</span>
             <select v-model="form.stage">
-              <option v-for="(label, stage) in stageLabels" :key="stage" :value="stage">{{ stage }} · {{ label }}</option>
+              <option v-for="(label, stage) in stageLabels" :key="stage" :value="stage">{{ label }}（{{ stage }}）</option>
             </select>
+            <small class="field-hint">按交付阶段归档。</small>
           </label>
-          <label class="field"><span>标题 *</span><input v-model="form.title" placeholder="架构决策文档" /></label>
-          <label class="field"><span>Git-backed path</span><input v-model="form.path" placeholder="docs/02-architecture.md（可留空）" /></label>
-          <label class="field"><span>owner</span><input v-model="form.owner" placeholder="dev-ray（可留空）" /></label>
-          <label class="field span2"><span>Markdown 内容</span><textarea v-model="form.content_md" placeholder="# 文档正文"></textarea></label>
+          <label class="field"><span>标题 *</span><input v-model="form.title" placeholder="例如：架构决策文档" /><small class="field-hint">文档标题，用于列表与引用。</small></label>
+          <label class="field"><span>文档路径</span><input v-model="form.path" placeholder="例如：docs/02-architecture.md（可留空）" /><small class="field-hint">相对项目目录的 Git-backed 文档路径；可留空。</small></label>
+          <label class="field"><span>负责人</span><input v-model="form.owner" placeholder="填写团队角色或账号（可留空）" /><small class="field-hint">负责该文档的团队实名；可留空。</small></label>
+          <label class="field span2"><span>Markdown 内容</span><textarea v-model="form.content_md" placeholder="输入 Markdown 正文，例如：## 背景"></textarea><small class="field-hint">可选；填写后作为文档正文。</small></label>
         </div>
         <p v-if="localError" class="form-error">{{ localError }}</p>
         <button class="btn btn-primary" type="submit" :disabled="submitting || !store.projects.length">
@@ -227,7 +229,8 @@ function toggleDoc(docId: number) {
 
       <div v-if="doc.status === 'review'" class="filter-row">
         <label class="field"><span>审批人 *</span>
-          <input v-model="docReviewers[doc.id]" placeholder="实名，如 owner-ray" />
+          <input v-model="docReviewers[doc.id]" placeholder="填写团队实名，如 owner-ray" />
+          <small class="field-hint">用于记录真实人工审批；不自动代填。</small>
         </label>
         <button
           class="btn btn-primary"

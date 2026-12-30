@@ -17,7 +17,7 @@ const navItems = [
   { label: '总览', path: '/dashboard', icon: 'home' },
   { label: '项目IDE', path: '/projects', icon: 'projects' },
   { label: '看板', path: '/board', icon: 'board' },
-  { label: 'Chat', path: '/execution', icon: 'chat' },
+  { label: '聊天与执行', path: '/execution', icon: 'chat' },
   { label: '全部入口', path: '/settings', icon: 'settings' },
 ];
 

@@ -23,7 +23,7 @@ const router = createRouter({
     { path: '/docs', component: DocsView, meta: { label: '文档' } },
     { path: '/features', component: FeaturesView, meta: { label: 'Feature' } },
     { path: '/board', component: BoardView, meta: { label: '看板' } },
-    { path: '/execution', component: ExecutionView, meta: { label: '执行' } },
+    { path: '/execution', component: ExecutionView, meta: { label: '聊天与执行' } },
     { path: '/agents', component: AgentsView, meta: { label: '智能体' } },
     { path: '/login', component: AccountView, meta: { label: '账号登录' } },
     { path: '/role-templates', component: RoleTemplatesView, meta: { label: '角色模板' } },

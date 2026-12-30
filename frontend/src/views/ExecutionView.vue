@@ -15,6 +15,7 @@ const loadingEvents = ref(false);
 const subTab = ref<'sessions' | 'chat' | 'terminal'>('sessions');
 
 onMounted(async () => {
+  if (!store.projects.length) await store.loadProjects(true);
   if (!store.executionConfig) await store.loadExecutionConfig();
   loadingSessions.value = true;
   try {
@@ -43,11 +44,15 @@ const channelLabel = computed(() => {
 const channelNote = computed(() => {
   const config = store.executionConfig;
   if (!config) return '正在读取执行通道配置。';
-  const notes: string[] = [];
-  if (!config.openhands.enabled_for_execution) notes.push('OpenHands 执行默认关闭');
-  if (!config.openhands.session_key_configured) notes.push('会话密钥尚未配置，暂不能创建 OpenHands 会话');
-  notes.push('真实执行会话需要先有真实任务，不会凭空创建');
-  return `${notes.join('；')}。`;
+  if (config.openhands.enabled_for_execution && !config.openhands.session_key_configured) return 'OpenHands 通道配置未完成，暂不能创建 OpenHands 会话；真实任务产生后才能记录执行。';
+  if (!config.openhands.enabled_for_execution) return '默认走 Hermes 通道，OpenHands 执行关闭；创建会话前需要真实任务。';
+  return '通道已配置；创建会话前仍需真实任务，不会凭空生成。';
+});
+
+const executionNext = computed(() => {
+  const project = store.projects.find((p) => p.board_slug);
+  if (project) return { to: '/board', label: '去团队看板查看任务' };
+  return { to: '/projects', label: '先创建或选择项目' };
 });
 
 async function selectSession(session: ExecutionSession) {
@@ -144,7 +149,7 @@ function payloadText(event: ExecutionEvent) {
       <p v-else class="muted">读取执行通道配置中…</p>
       <p class="muted">{{ channelNote }}</p>
       <footer class="hero-actions">
-        <RouterLink to="/board" class="btn btn-primary">去团队看板查看任务</RouterLink>
+        <RouterLink :to="executionNext.to" class="btn btn-primary">{{ executionNext.label }}</RouterLink>
       </footer>
     </article>
 
@@ -185,9 +190,10 @@ function payloadText(event: ExecutionEvent) {
       </header>
 
       <p v-if="loadingSessions" class="muted">读取会话…</p>
-      <div v-else-if="!sessions.length" class="empty-state">
-        <strong>还没有执行会话</strong>
-        <p class="muted">当前没有真实执行会话。</p>
+      <div v-else-if="!sessions.length" class="session-empty">
+        <div class="session-columns"><span>会话编号</span><span>执行后端</span><span>关联任务</span><span>状态</span></div>
+        <strong class="session-empty-title">还没有执行会话</strong>
+        <p class="muted">真实任务产生后，会在这里记录执行摘要。</p>
       </div>
       <div v-else class="session-list">
         <button

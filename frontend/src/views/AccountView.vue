@@ -123,12 +123,12 @@ onMounted(loadSession);
       <section class="panel form-panel">
         <form @submit.prevent="submit">
           <div class="form-grid account-form">
-            <label class="field"><span>账号 *</span><input v-model="form.username" placeholder="输入账号名" autocomplete="username" /></label>
-            <label class="field"><span>密码 *</span><input v-model="form.password" type="password" autocomplete="current-password" /></label>
+            <label class="field"><span>账号 *</span><input v-model="form.username" placeholder="输入登录账号名" autocomplete="username" /><small class="field-hint">用于登录的唯一账号名；注册时自行设置。</small></label>
+            <label class="field"><span>密码 *</span><input v-model="form.password" type="password" placeholder="输入登录密码" autocomplete="current-password" /><small class="field-hint">注册时自行设置；登录需同一密码。</small></label>
             <template v-if="mode === 'register'">
-              <label class="field"><span>昵称 *</span><input v-model="form.nickname" placeholder="Ray 主账号" /></label>
-              <label class="field"><span>手机号（可选）</span><input v-model="form.phone" placeholder="可留空" /></label>
-              <label class="field"><span>邮箱（可选）</span><input v-model="form.email" placeholder="可留空" /></label>
+              <label class="field"><span>昵称 *</span><input v-model="form.nickname" placeholder="例如：Ray 主账号" /><small class="field-hint">团队内显示的称呼。</small></label>
+              <label class="field"><span>手机号（可选）</span><input v-model="form.phone" placeholder="例如：13800138000（可留空）" /><small class="field-hint">可选；仅用于账号资料。</small></label>
+              <label class="field"><span>邮箱（可选）</span><input v-model="form.email" placeholder="name@example.com（可留空）" /><small class="field-hint">可选；仅用于账号资料。</small></label>
             </template>
           </div>
           <p v-if="errorText" class="form-error">{{ errorText }}</p>

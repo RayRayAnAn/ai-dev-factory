@@ -675,8 +675,8 @@ function fileSize(bytes: number) {
       <header class="card-head"><h3>Feature backlog + 七角色生命周期</h3><small>{{ projectFeatures.length }}条 · 本项目团队 Agent</small></header>
 
       <div class="filter-row">
-        <label for="gate-reviewer" class="muted">人工审批人 nickname</label>
-        <input id="gate-reviewer" v-model="gateReviewer" class="field-input" placeholder="owner-ray / 账号nickname" aria-label="人工审批人 nickname" />
+        <label for="gate-reviewer" class="muted">人工审批人</label>
+        <input id="gate-reviewer" v-model="gateReviewer" class="field-input" placeholder="填写团队实名，如 owner-ray" aria-label="人工审批人实名" />
         <button class="btn btn-ghost" type="button" :disabled="!gateReviewer.trim() || Boolean(planActionKey)" @click="loadFeaturePlans">
           {{ planActionKey ? '处理中…' : '刷新计划状态' }}
         </button>
@@ -749,10 +749,10 @@ function fileSize(bytes: number) {
       <article class="card">
         <header class="card-head"><h3>Git status / log / diff</h3><small>{{ project?.default_branch ?? 'main' }}</small></header>
         <div class="filter-row">
-          <select v-model="gitAction" aria-label="Git动作">
-            <option value="status">status</option>
-            <option value="log">log -5</option>
-            <option value="diff">diff</option>
+          <select v-model="gitAction" aria-label="Git查看动作">
+            <option value="status">status（查看状态）</option>
+            <option value="log">log -5（最近提交）</option>
+            <option value="diff">diff（未提交变更）</option>
           </select>
           <button class="btn btn-ghost" type="button" :disabled="loadingGit" @click="loadGit">{{ loadingGit ? '读取中…' : '刷新 Git' }}</button>
         </div>
@@ -768,11 +768,11 @@ function fileSize(bytes: number) {
 
         <div class="filter-row wrap">
           <select v-model="gitOperation" aria-label="Git操作类型">
-            <option value="init">init</option>
-            <option value="fetch">fetch</option>
-            <option value="pull">pull --ff-only</option>
+            <option value="init">初始化仓库</option>
+            <option value="fetch">拉取远端引用</option>
+            <option value="pull">快进更新分支</option>
           </select>
-          <input v-model="gitBranch" class="field-input mono" placeholder="main" aria-label="Git branch" />
+          <input v-model="gitBranch" class="field-input mono" placeholder="填写分支名，如 main" aria-label="Git 操作分支名" />
           <button class="btn btn-primary" type="button" :disabled="gitOperationLoading" @click="runGitOperation">
             {{ gitOperationLoading ? '执行中…' : `真实 ${gitOperation}` }}
           </button>

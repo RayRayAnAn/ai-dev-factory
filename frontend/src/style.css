@@ -812,6 +812,14 @@ dd,
   font-size: .68rem;
 }
 
+.field-hint {
+  display: block;
+  margin-top: .18rem;
+  color: var(--muted);
+  font-size: clamp(.68rem, 1.6vw, .76rem);
+  line-height: 1.35;
+}
+
 input,
 select,
 textarea {

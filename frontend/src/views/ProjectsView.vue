@@ -101,12 +101,12 @@ function workspaceLabel(project: Project) {
     <div v-if="formOpen" class="card form-card">
       <form @submit.prevent="submit">
         <div class="form-grid">
-          <label class="field"><span>项目名 *</span><input v-model="form.name" placeholder="AI Dev Factory" /></label>
-          <label class="field"><span>slug *</span><input v-model="form.slug" placeholder="ai-dev-factory" /></label>
-          <label v-if="!account" class="field"><span>项目目录（本机）*</span><input v-model="form.workspace_root" placeholder="已有项目的本机目录" /></label>
-          <label class="field"><span>默认分支</span><select v-model="form.default_branch"><option value="main">main</option><option value="master">master</option></select></label>
-          <label class="field"><span>repo owner</span><input v-model="form.repo_owner" placeholder="RayRayAnAn（可留空）" /></label>
-          <label class="field"><span>repo name</span><input v-model="form.repo_name" placeholder="ai-dev-factory（可留空）" /></label>
+          <label class="field"><span>项目名 *</span><input v-model="form.name" placeholder="例如：走查演示项目" /><small class="field-hint">团队看到和引用的项目名称。</small></label>
+          <label class="field"><span>项目标识 *</span><input v-model="form.slug" placeholder="例如：walkthrough-demo-20261229" /><small class="field-hint">建议小写字母、数字和连字符；用作项目目录与看板标识。</small></label>
+          <label v-if="!account" class="field"><span>项目目录（本机）*</span><input v-model="form.workspace_root" placeholder="已有项目的本机目录" /><small class="field-hint">未登录模式才填；已登录由账号自动分配。</small></label>
+          <label class="field"><span>默认分支</span><select v-model="form.default_branch"><option value="main">main（默认）</option><option value="master">master</option></select><small class="field-hint">项目 Git 操作使用的默认分支名。</small></label>
+          <label class="field"><span>仓库所属</span><input v-model="form.repo_owner" placeholder="GitHub 账号或组织（可留空）" /><small class="field-hint">填写后用于绑定远程仓库；可留空。</small></label>
+          <label class="field"><span>仓库名</span><input v-model="form.repo_name" placeholder="例如：ai-dev-factory（可留空）" /><small class="field-hint">与仓库所属一起绑定 Git 远程；可留空。</small></label>
         </div>
         <p v-if="localError" class="form-error">{{ localError }}</p>
         <button class="btn btn-primary" type="submit" :disabled="submitting">

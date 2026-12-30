@@ -127,11 +127,11 @@ onMounted(async () => {
 
         <template v-if="editingCode === item.code">
           <div class="edit-grid">
-            <label><span>名称</span><input v-model="draft.name" /></label>
-            <label><span>角色说明</span><input v-model="draft.description" /></label>
-            <label><span>Skills（逗号分隔）</span><input v-model="draft.skills" /></label>
-            <label><span>Tools（逗号分隔）</span><input v-model="draft.tools" /></label>
-            <label><span>MCP servers（逗号分隔）</span><input v-model="draft.mcp" /></label>
+            <label><span>名称</span><input v-model="draft.name" placeholder="例如：product-manager" /><small class="field-hint">角色显示名，团队与模板列表用。</small></label>
+            <label><span>角色说明</span><input v-model="draft.description" placeholder="一句话职责，例如：拆任务与验收" /><small class="field-hint">说明该角色负责什么。</small></label>
+            <label><span>技能（逗号分隔）</span><input v-model="draft.skills" placeholder="例如：planning, docs" /><small class="field-hint">填该 Agent 可用的技能代码。</small></label>
+            <label><span>工具（逗号分隔）</span><input v-model="draft.tools" placeholder="例如：read_file, terminal" /><small class="field-hint">填该 Agent 可用的工具名。</small></label>
+            <label><span>MCP 服务（逗号分隔，可选）</span><input v-model="draft.mcp" placeholder="例如：hermes-filesystem（可留空）" /><small class="field-hint">只填已安装的 MCP 服务名。</small></label>
           </div>
           <footer class="card-foot">
             <button class="btn btn-primary" type="button" :disabled="savingCode === item.code" @click="saveEdit(item.code)">

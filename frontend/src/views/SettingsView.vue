@@ -23,7 +23,7 @@ const hubGroups = computed(() => [
   {
     label: '运行入口',
     links: [
-      { label: '聊天与执行通道', path: '/execution', icon: 'execution' },
+      { label: '执行会话与终端', path: '/execution', icon: 'execution' },
     ],
   },
   {

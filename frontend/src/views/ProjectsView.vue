@@ -85,8 +85,7 @@ function workspaceLabel(project: Project) {
 <template>
   <section class="page-head">
     <div>
-      <p class="kicker">PROJECT REGISTRY</p>
-      <h1>项目 registry</h1>
+      <h1>我的项目</h1>
 
       <div class="account-row">
         <span class="pill-badge badge-neutral">{{ account ? `账号 · ${account.nickname}` : '未登录' }}</span>
@@ -139,9 +138,9 @@ function workspaceLabel(project: Project) {
         <span class="pill-badge status-dot badge-ok">{{ project.default_branch }}</span>
       </header>
       <dl class="meta-grid compact">
-        <div><dt>slug</dt><dd>{{ project.slug }}</dd></div>
+        <div><dt>项目标识</dt><dd>{{ project.slug }}</dd></div>
         <div><dt>项目目录</dt><dd>{{ workspaceStatus(project.workspace_root) }}</dd></div>
-        <div><dt>repo</dt><dd>{{ workspaceLabel(project) }}</dd></div>
+        <div><dt>远程仓库</dt><dd>{{ workspaceLabel(project) }}</dd></div>
         <div><dt>看板</dt><dd>{{ boardLabel(project.board_slug) }}</dd></div>
       </dl>
       <footer class="card-foot">

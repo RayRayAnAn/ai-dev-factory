@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { fetchJson } from '../api.ts';
 import type { GitResult, Project, WorkspaceListing } from '../types.ts';
+import { boardLabel, workspaceStatus } from '../uiLabels.ts';
 
 const props = defineProps<{ id: string }>();
 const projectId = computed(() => Number(props.id));
@@ -84,9 +85,8 @@ function fileSize(bytes: number) {
   <section class="page-head">
     <div>
       <RouterLink to="/projects" class="btn btn-ghost">← 项目列表</RouterLink>
-      <p class="kicker">PROJECT WORKSPACE</p>
       <h1>{{ project?.name ?? '项目详情' }}</h1>
-      <p class="mono">{{ project?.workspace_root ?? '读取中' }}</p>
+      <p>{{ workspaceStatus(project?.workspace_root) }}</p>
     </div>
   </section>
 
@@ -142,7 +142,7 @@ function fileSize(bytes: number) {
 
       <template v-if="gitResult">
         <p v-if="gitResult.status === 'git_unavailable'" class="empty-state">
-          <strong>workspace 不是 Git 仓库</strong>
+          <strong>项目目录不是 Git 仓库</strong>
           {{ gitResult.message }}
         </p>
         <pre v-else class="diff-pane"><span class="code-path">{{ gitResult.action }} · {{ gitResult.status }}</span>{{ gitResult.output || '（无输出）' }}</pre>
@@ -150,8 +150,8 @@ function fileSize(bytes: number) {
       <p v-else class="muted">尚未读取 Git 状态。</p>
 
       <dl class="meta-grid compact">
-        <div><dt>repo owner/name</dt><dd>{{ project?.repo_owner ?? '未配置' }} / {{ project?.repo_name ?? '未配置' }}</dd></div>
-        <div><dt>board slug</dt><dd>{{ project?.board_slug ?? '未接线' }}</dd></div>
+        <div><dt>远程仓库</dt><dd>{{ project?.repo_owner ?? '未配置' }} / {{ project?.repo_name ?? '未配置' }}</dd></div>
+        <div><dt>看板</dt><dd>{{ boardLabel(project?.board_slug) }}</dd></div>
       </dl>
     </article>
   </div>

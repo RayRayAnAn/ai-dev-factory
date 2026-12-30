@@ -16,6 +16,7 @@ import type {
   WorkspaceListing,
 } from '../types.ts';
 import { useAppStore } from '../stores/app.ts';
+import { agentStatusLabel, boardLabel, profileLabel, workspaceStatus } from '../uiLabels.ts';
 
 const props = defineProps<{ id: string }>();
 const projectId = computed(() => Number(props.id));
@@ -272,7 +273,7 @@ async function hardDeleteProject() {
       hermes_cascade?: { state?: string; namespace_count?: number; board_removal?: { state?: string }; task_reassignments?: unknown[] };
     }>(`/api/projects/${projectId.value}?${query.toString()}`, { method: 'DELETE' });
     const cascade = body.hermes_cascade;
-    message.value = `项目硬删完成：${body.status ?? 'hard_deleted'} · workspace=${body.removed_workspace_files ? '已删' : '未删'} · profiles=${cascade?.namespace_count ?? 0}·${cascade?.state ?? '—'} · board=${cascade?.board_removal?.state ?? '—'} · DB=${JSON.stringify(body.db_deleted_counts ?? {})}`;
+    message.value = `项目删除完成：${body.status === 'hard_deleted' ? '已硬删' : (body.status ?? '已完成')} · 项目目录${body.removed_workspace_files ? '已清理' : '未清理'} · 智能体运行配置 ${cascade?.namespace_count ?? 0}个${cascade?.state === 'removed' ? '已清理' : '状态待查'} · 看板${cascade?.board_removal?.state === 'removed' ? '已移除' : '状态待查'} · 数据库记录${Object.values(body.db_deleted_counts ?? {}).length ? '已清理' : '无变更'}`;
     await store.loadProjects(true);
     router.push('/projects');
   } catch (err) {
@@ -282,7 +283,7 @@ async function hardDeleteProject() {
 
 async function hardDeleteAgent(member: { id?: number; code: string; leader_flag?: boolean }) {
   if (!member.id || member.leader_flag) return;
-  const typed = window.prompt(`硬删团队 Agent：输入完整 code「${member.code}」确认；会先 reassign 本项目卡并删 Hermes profile。`);
+  const typed = window.prompt(`硬删团队 Agent：输入完整 code「${member.code}」确认；会先回收本项目任务并移除 Hermes 运行配置。`);
   if (!typed || typed.trim() !== member.code) {
     message.value = '团队硬删取消：确认 code 不一致';
     return;
@@ -294,7 +295,7 @@ async function hardDeleteAgent(member: { id?: number; code: string; leader_flag?
       `/api/projects/${projectId.value}/agents/${member.id}?${query.toString()}`,
       { method: 'DELETE' },
     );
-    message.value = `团队 Agent 硬删完成：${body.status} · profile=${body.hermes_profile ?? '未provision'} · DB=${JSON.stringify(body.db_deleted_counts ?? {})}`;
+    message.value = `团队 Agent 删除完成：${body.status === 'deleted' ? '已硬删' : (body.status ?? '已完成')} · ${profileLabel(body.hermes_profile)} · 数据库记录${Object.values(body.db_deleted_counts ?? {}).length ? '已清理' : '无变更'}`;
     await loadTeam();
   } catch (err) {
     message.value = `团队 Agent 硬删失败：${(err as Error).message}`;
@@ -497,9 +498,7 @@ function fileSize(bytes: number) {
   <section class="page-head">
     <div>
       <RouterLink to="/projects" class="btn btn-ghost">← 项目列表</RouterLink>
-      <p class="kicker">PROJECT IDE</p>
       <h1>{{ project?.name ?? '项目工作台' }}</h1>
-      <p class="mono">{{ project?.workspace_root ?? '读取中' }} · board {{ project?.board_slug ?? '未接线（P2）' }}</p>
     </div>
   </section>
 
@@ -527,9 +526,9 @@ function fileSize(bytes: number) {
       <header class="card-head"><h3>项目身份</h3><span class="pill-badge status-dot badge-ok">{{ project?.default_branch ?? 'main' }}</span></header>
       <dl v-if="project" class="meta-grid compact">
         <div><dt>slug</dt><dd>{{ project.slug }}</dd></div>
-        <div><dt>workspace</dt><dd class="mono">{{ project.workspace_root }}</dd></div>
+        <div><dt>项目目录</dt><dd>{{ workspaceStatus(project.workspace_root) }}</dd></div>
         <div><dt>repo</dt><dd>{{ project.repo_owner ?? '未配置' }} / {{ project.repo_name ?? '未配置' }}</dd></div>
-        <div><dt>board</dt><dd>{{ project.board_slug ?? 'dispatch-real 成功后才写真实 board slug' }}</dd></div>
+        <div><dt>看板</dt><dd>{{ boardLabel(project.board_slug) }}</dd></div>
       </dl>
       <section class="stats-grid">
         <article class="card stat-card"><strong>{{ projectDocs.length }}</strong><span>项目文档（按00–08阶段）</span></article>
@@ -641,12 +640,12 @@ function fileSize(bytes: number) {
       <template v-if="team?.member_count">
         <ul class="list-stack">
           <li v-for="member in team.members" :key="`m-${member.id}`" class="list-row">
-            <strong>{{ member.code }}{{ member.leader_flag ? ' · LEADER' : '' }}</strong>
-            <span class="muted">{{ member.role_code ?? '—' }} · {{ member.status }} · profile={{ member.hermes_profile ?? '未provision' }}</span>
+            <strong>{{ member.name ?? member.role_code }}{{ member.leader_flag ? ' · LEADER' : '' }}</strong>
+            <span class="muted">{{ member.role_code ?? '—' }} · {{ agentStatusLabel(member.status) }} · {{ profileLabel(member.hermes_profile) }}</span>
             <button class="btn btn-ghost" type="button"
                     :disabled="teamLoading || Boolean(member.leader_flag)"
                     @click="hardDeleteAgent(member)">
-              {{ member.leader_flag ? '先移交 leader' : '硬删 Agent（typed code）' }}
+              {{ member.leader_flag ? '先移交 leader' : '删除 Agent' }}
             </button>
           </li>
         </ul>
@@ -730,11 +729,11 @@ function fileSize(bytes: number) {
         </div>
 
         <template v-if="featureLinks[String(feature.id)]?.count">
-          <p class="muted">真实 Hermes link {{ featureLinks[String(feature.id)]?.count }}张 · board={{ project?.board_slug ?? '未写' }}</p>
+          <p class="muted">{{ boardLabel(project?.board_slug) }} · 真实 Hermes 链接 {{ featureLinks[String(feature.id)]?.count }}张</p>
           <ul class="list-stack">
             <li v-for="link in (featureLinks[String(feature.id)]?.items ?? [])" :key="`${feature.id}-link-${link.hermes_task_id}`" class="list-row">
-              <strong>{{ link.role_code }} → {{ link.assignee_profile ?? 'assignee未记录' }}</strong>
-              <span class="muted mono">{{ link.hermes_task_id }} · {{ link.task_id ?? '' }}</span>
+              <strong>{{ link.role_code }} · {{ link.assignee_profile ? '已指派' : '执行者未记录' }}</strong>
+              <span class="muted">{{ link.hermes_task_id ? 'Hermes 任务已建' : 'Hermes 任务未建' }} · {{ link.task_id ? '项目任务已关联' : '项目任务未关联' }}</span>
             </li>
           </ul>
         </template>
@@ -786,16 +785,15 @@ function fileSize(bytes: number) {
         <template v-if="gitOperations?.count">
           <ul class="list-stack">
             <li v-for="op in gitOperations.items" :key="`g-${op.id}`" class="list-row">
-              <strong>#{{ op.id }} {{ op.action }} · {{ op.result_status }}</strong>
-              <span class="muted mono">{{ op.branch }} · head={{ (op.head_sha ?? '').slice(0, 12) || '—' }} · {{ op.created_at }}</span>
-              <span class="muted mono">remote={{ op.remote_url ?? '无remote' }}</span>
+              <strong>{{ op.action }} · {{ op.result_status }}</strong>
+              <span class="muted">{{ op.branch }} · {{ op.created_at }}</span>
             </li>
           </ul>
         </template>
-        <p v-else class="empty-state">尚无 GitOperation 记录；不伪造操作成功。</p>
+        <p v-else class="empty-state">尚无 Git 操作记录。</p>
       </article>
     </div>
   </template>
 
-  <footer class="card-foot">v0.25-C2/C3/D1/D2：dispatch-real按真实Hermes namespace建卡+link.assignee_profile；Git init/fetch/pull写gitoperation记录；团队硬删先reassign卡再删profile；项目typed slug→profiles/board/workspace/DB级联。无namespace/CLI失败均如实显示，不伪造task_id/running。</footer>
+
 </template>

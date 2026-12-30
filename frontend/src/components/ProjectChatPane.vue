@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { boardLabel, profileLabel, workspaceStatus } from '../uiLabels.ts';
 
 interface UploadItem {
   id: number;
@@ -353,19 +354,18 @@ async function send() {
       </div>
 
       <div v-if="workspaceInfoOpen" class="oh-popover oh-popover-info">
-        <p class="oh-popover-title">项目 workspace</p>
-        <div class="oh-detail-row"><span>root</span><strong>{{ projectInfo?.workspace_root || '未读取' }}</strong></div>
-        <div class="oh-detail-row"><span>slug</span><strong>{{ projectInfo?.slug || '-' }}</strong></div>
-        <div class="oh-detail-row"><span>board</span><strong>{{ projectInfo?.board_slug || '未接线' }}</strong></div>
-        <div class="oh-detail-row"><span>repo</span><strong>{{ projectInfo?.repo_owner ? `${projectInfo.repo_owner}/${projectInfo.repo_name}` : '未配置' }}</strong></div>
+        <p class="oh-popover-title">项目信息</p>
+        <div class="oh-detail-row"><span>项目目录</span><strong>{{ workspaceStatus(projectInfo?.workspace_root) }}</strong></div>
+        <div class="oh-detail-row"><span>项目标识</span><strong>{{ projectInfo?.slug || '-' }}</strong></div>
+        <div class="oh-detail-row"><span>看板</span><strong>{{ boardLabel(projectInfo?.board_slug) }}</strong></div>
+        <div class="oh-detail-row"><span>远程仓库</span><strong>{{ projectInfo?.repo_owner ? `${projectInfo.repo_owner}/${projectInfo.repo_name}` : '未配置' }}</strong></div>
       </div>
 
       <div v-if="leaderInfoOpen" class="oh-popover oh-popover-info">
-        <p class="oh-popover-title">项目 Leader profile</p>
-        <div class="oh-detail-row"><span>namespace</span><strong>{{ leaderProfile || '未provision' }}</strong></div>
-        <div class="oh-detail-row"><span>code</span><strong>{{ teamLeader?.code || '-' }}</strong></div>
-        <div class="oh-detail-row"><span>role</span><strong>{{ teamLeader?.role_code || 'commander' }}</strong></div>
-        <p class="muted">Chat真实调用该Hermes profile；不切换allcontrol。</p>
+        <p class="oh-popover-title">项目负责人</p>
+        <div class="oh-detail-row"><span>Hermes Profile</span><strong>{{ profileLabel(leaderProfile) }}</strong></div>
+        <div class="oh-detail-row"><span>Agent 标识</span><strong>{{ teamLeader?.code || '-' }}</strong></div>
+        <div class="oh-detail-row"><span>团队角色</span><strong>{{ teamLeader?.role_code || 'commander' }}</strong></div>
       </div>
 
       <p v-if="chatError" class="inline-error">{{ chatError }}</p>

@@ -2,6 +2,7 @@
 import { computed, onMounted } from 'vue';
 import type { ProjectionTask } from '../types.ts';
 import { useAppStore } from '../stores/app.ts';
+import { boardLabel, projectionStatusLabel, projectionTaskStatusLabel } from '../uiLabels.ts';
 
 const store = useAppStore();
 
@@ -24,13 +25,13 @@ const hasAnyTasks = computed(() => {
 });
 
 const connectionText = computed(() => {
-  if (!store.projection) return '正在读取 Hermes Kanban DB…';
+  if (!store.projection) return '正在读取看板数据…';
   const status = store.projection.status;
-  if (status === 'ok') return `已连接 ${store.projection.board} · ${store.projection.counts.total}张真实任务`;
-  if (status === 'connected_empty') return `已连接 ${store.projection.board}，但当前 board 无任务；空态是真实结果。`;
-  if (status === 'adapter_unavailable') return store.projection.reason ?? 'Hermes Kanban DB 不可用';
-  if (status === 'schema_mismatch') return store.projection.reason ?? 'Hermes schema 不匹配';
-  return store.projection.reason ?? '投影读取异常';
+  if (status === 'ok') return `看板已连接 · ${store.projection.counts.total}张真实任务`;
+  if (status === 'connected_empty') return '看板未绑定任务 · 0张任务';
+  if (status === 'adapter_unavailable') return store.projection.reason ?? '看板数据暂不可用';
+  if (status === 'schema_mismatch') return store.projection.reason ?? '看板数据结构不匹配';
+  return store.projection.reason ?? '看板读取异常';
 });
 
 const connectionTone = computed(() => {
@@ -46,19 +47,18 @@ function taskTone(task: ProjectionTask) {
 }
 
 function taskMeta(task: ProjectionTask) {
-  const parts = [`#${task.id}`];
-  if (task.assignee) parts.push(task.assignee);
-  if (task.branch_name) parts.push(task.branch_name);
-  if (task.block_kind) parts.push(`block:${task.block_kind}`);
-  return parts.join(' · ');
+  if (task.block_kind) return '有阻塞记录'
+  if (task.assignee) return `执行者已指派${task.branch_name ? ' · 分支已记录' : ''}`
+  if (task.branch_name) return '分支已记录'
+  return '状态已记录'
 }
 </script>
 
 <template>
   <section class="page-head">
     <div>
-      <p class="kicker">BOARD PROJECTION · READ ONLY</p>
-      <h1>Hermes Kanban 投影</h1>
+
+      <h1>团队任务看板</h1>
 
     </div>
   </section>
@@ -66,26 +66,25 @@ function taskMeta(task: ProjectionTask) {
   <article class="card">
     <header class="card-head">
       <h3>连接状态</h3>
-      <span class="pill-badge status-dot" :class="connectionTone">{{ store.projection?.status ?? '读取中' }}</span>
+      <span class="pill-badge status-dot" :class="connectionTone">{{ projectionStatusLabel(store.projection?.status) }}</span>
     </header>
     <p class="muted">{{ connectionText }}</p>
     <dl v-if="store.projection" class="meta-grid compact">
-      <div><dt>board</dt><dd>{{ store.projection.board }}</dd></div>
+      <div><dt>看板</dt><dd>{{ boardLabel(store.projection.board) }}</dd></div>
       <div><dt>总计</dt><dd>{{ store.projection.counts.total }}</dd></div>
-      <div><dt>status_counts</dt><dd>{{ Object.entries(store.projection.status_counts).map(([k, v]) => `${k}:${v}`).join(' · ') || '无任务' }}</dd></div>
       <div><dt>生成时间</dt><dd>{{ new Date(store.projection.generated_at).toLocaleString('zh-CN') }}</dd></div>
     </dl>
   </article>
 
   <section v-if="!store.projection" class="empty-state">
-    <strong>正在读取 Hermes Kanban DB</strong>
+    <strong>正在读取看板数据</strong>
     <p class="muted">投影读取中。</p>
   </section>
 
   <section v-else-if="!hasAnyTasks" class="empty-state">
-    <strong>{{ store.projection.status === 'connected_empty' ? '已连接真实 Hermes DB，但当前没有任务' : '投影不可用，不能伪造任务' }}</strong>
+    <strong>{{ store.projection.status === 'connected_empty' ? '看板暂无任务' : '看板暂不可用' }}</strong>
 
-    <p class="muted">{{ store.projection.reason ?? '适配器不可用。' }}</p>
+    <p class="muted">{{ store.projection.reason ?? '看板数据暂不可用。' }}</p>
     <RouterLink to="/execution" class="btn btn-ghost">查看执行适配器配置</RouterLink>
   </section>
 
@@ -99,19 +98,17 @@ function taskMeta(task: ProjectionTask) {
         <article v-for="task in store.projection?.groups[group.key]" :key="task.id" class="card task-card">
           <header class="card-head">
             <strong class="task-title">{{ task.title }}</strong>
-            <span class="pill-badge status-dot" :class="taskTone(task)">{{ task.status }}</span>
+            <span class="pill-badge status-dot" :class="taskTone(task)">{{ projectionTaskStatusLabel(task.status) }}</span>
           </header>
           <p class="task-meta">{{ taskMeta(task) }}</p>
           <footer class="card-foot">
-            <span>parent {{ task.parent_count }} · child {{ task.child_count }}</span>
+            <span>上级任务 {{ task.parent_count }} · 下级任务 {{ task.child_count }}</span>
           </footer>
         </article>
       </div>
-      <p v-else class="muted">该分组暂无任务。</p>
+
     </article>
   </div>
 
-  <footer class="card-foot">
-    投影只读 Hermes tasks/task_comments；comment/unblock 仍需 owner 经 /kanban 或 RBAC API，不在本页直接写 DB。
-  </footer>
+
 </template>

@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue';
 import Icon from '../components/Icon.vue';
 import { fetchJson } from '../api.ts';
 import { useAppStore } from '../stores/app.ts';
+import { boardLabel, projectionStatusLabel } from '../uiLabels.ts';
 
 interface TeamResponse {
   member_count: number;
@@ -106,9 +107,9 @@ const projectStats = computed(() => {
       <dl class="meta-grid compact">
         <div><dt>项目</dt><dd>{{ activeProject?.name }}</dd></div>
         <div><dt>slug</dt><dd>{{ activeProject?.slug }}</dd></div>
-        <div><dt>团队</dt><dd>{{ teamLabel }} · spawn={{ team?.spawn_supported ? 'true' : 'false(不伪造)' }}</dd></div>
-        <div><dt>board</dt><dd>{{ activeProject?.board_slug ?? '未绑定' }}</dd></div>
-        <div><dt>看板状态</dt><dd>{{ store.projection?.status ?? '读取中' }}</dd></div>
+        <div><dt>团队</dt><dd>{{ teamLabel }} · {{ team?.member_count ?? 0 }}名成员</dd></div>
+        <div><dt>看板</dt><dd>{{ boardLabel(activeProject?.board_slug) }}</dd></div>
+        <div><dt>看板状态</dt><dd>{{ projectionStatusLabel(store.projection?.status) }}</dd></div>
       </dl>
 
       <footer class="card-foot">

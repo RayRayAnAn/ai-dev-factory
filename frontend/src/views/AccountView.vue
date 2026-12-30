@@ -92,7 +92,7 @@ onMounted(loadSession);
     <section class="page-head account-head">
       <div>
 
-        <p class="eyebrow">AI DEV FACTORY · ACCESS ENTRY</p>
+
         <h1>{{ mode === 'register' ? '注册账号' : '登录系统' }}</h1>
         <p class="muted">登录后进入工作台；项目仅本账号可见。</p>
       </div>
@@ -103,10 +103,9 @@ onMounted(loadSession);
         <p class="badge">已登录</p>
         <h2>{{ account.nickname }}</h2>
         <dl class="meta-grid compact">
-          <div><dt>username</dt><dd>{{ account.username }}</dd></div>
-          <div><dt>phone</dt><dd>{{ account.phone ?? '未填' }}</dd></div>
-          <div><dt>email</dt><dd>{{ account.email ?? '未填' }}</dd></div>
-          <div><dt>account id</dt><dd>{{ account.id }}</dd></div>
+          <div><dt>账号名</dt><dd>{{ account.username }}</dd></div>
+          <div><dt>手机号</dt><dd>{{ account.phone ?? '未填' }}</dd></div>
+          <div><dt>邮箱</dt><dd>{{ account.email ?? '未填' }}</dd></div>
         </dl>
         <footer class="card-foot">
           <RouterLink to="/projects" class="btn btn-primary">进入项目列表 →</RouterLink>
@@ -124,7 +123,7 @@ onMounted(loadSession);
       <section class="panel form-panel">
         <form @submit.prevent="submit">
           <div class="form-grid account-form">
-            <label class="field"><span>账号/username *</span><input v-model="form.username" placeholder="ray-owner" autocomplete="username" /></label>
+            <label class="field"><span>账号 *</span><input v-model="form.username" placeholder="输入账号名" autocomplete="username" /></label>
             <label class="field"><span>密码 *</span><input v-model="form.password" type="password" autocomplete="current-password" /></label>
             <template v-if="mode === 'register'">
               <label class="field"><span>昵称 *</span><input v-model="form.nickname" placeholder="Ray 主账号" /></label>
@@ -138,10 +137,6 @@ onMounted(loadSession);
           </button>
         </form>
       </section>
-
-      <p class="muted account-note">
-        登录后项目 workspace 自动落在 {{ '<projects/{account}/{slug}>' }}，且只允许本账号团队修改；未认证访问一律由入口页接管。
-      </p>
     </template>
   </div>
 </template>

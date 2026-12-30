@@ -127,8 +127,6 @@ function workspaceLabel(project: Project) {
 
   <section v-else-if="!store.projects.length" class="empty-state">
     <strong>还没有项目</strong>
-
-    <button class="btn btn-primary" type="button" @click="formOpen = true">＋ 新建项目</button>
   </section>
 
   <div v-else class="entity-grid">

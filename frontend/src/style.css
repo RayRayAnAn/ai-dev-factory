@@ -246,6 +246,20 @@ a {
 
   .content {
     min-height: calc(100svh - 68px);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .content > .entity-grid,
+  .content > .dashboard-columns {
+    flex: 1 0 auto;
+    align-content: center;
+  }
+
+  .content > .empty-state {
+    flex: 1 0 auto;
+    display: grid;
+    place-content: center;
   }
 }
 
@@ -396,8 +410,8 @@ a {
   display: flex;
   align-items: start;
   justify-content: space-between;
-  gap: .52rem;
-  margin-bottom: .58rem;
+  gap: .75rem;
+  margin-bottom: .78rem;
 }
 
 .card-head > * {
@@ -586,7 +600,7 @@ a {
 .dashboard-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(.72rem, 2vw, 1.12rem);
+  gap: clamp(.95rem, 2vw, 1.35rem);
 }
 
 @media (min-width: 768px) {
@@ -686,7 +700,7 @@ a {
 .meta-grid.compact > div {
   flex-direction: row;
   align-items: baseline;
-  gap: .55rem;
+  gap: .8rem;
 }
 
 .meta-grid.compact dt {
@@ -720,7 +734,7 @@ dd,
 .board-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(.72rem, 2vw, 1.02rem);
+  gap: clamp(.95rem, 2vw, 1.35rem);
 }
 
 @media (min-width: 768px) {
@@ -746,9 +760,9 @@ dd,
 .entity-card .card-foot {
   display: flex;
   justify-content: space-between;
-  gap: .62rem;
+  gap: .9rem;
   margin-top: auto;
-  padding-top: .68rem;
+  padding-top: .8rem;
 }
 
 .entity-card a {
@@ -765,7 +779,7 @@ dd,
 }
 
 .form-card {
-  margin-top: .62rem;
+  margin-top: .9rem;
   padding: clamp(.72rem, 1.8vw, 1.04rem);
 }
 
@@ -777,7 +791,7 @@ dd,
 .form-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: .625rem;
+  gap: clamp(.75rem, 2vw, .95rem);
 }
 
 @media (min-width: 768px) {
@@ -790,7 +804,7 @@ dd,
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: .22rem;
+  gap: .55rem;
 }
 
 .field label {
@@ -847,7 +861,7 @@ textarea::placeholder {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: .55rem;
+  gap: .75rem;
 }
 
 .filter-row select {

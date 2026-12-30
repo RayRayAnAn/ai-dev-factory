@@ -193,8 +193,6 @@ function toggleDoc(docId: number) {
 
   <section v-if="!filteredDocs.length" class="empty-state">
     <strong>当前项目还没有文档</strong>
-
-    <button class="btn btn-primary" type="button" @click="formOpen = true">＋ 新建文档</button>
   </section>
 
   <div v-else class="entity-grid">

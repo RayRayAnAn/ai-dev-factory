@@ -236,8 +236,6 @@ function tone(feature: Feature) {
 
   <section v-if="!filteredFeatures.length" class="empty-state">
     <strong>当前项目没有 Feature</strong>
-    <p class="muted">暂无 Feature。</p>
-    <button class="btn btn-primary" type="button" @click="formOpen = true">＋ 新建 Feature</button>
   </section>
 
   <div v-else class="entity-grid">

@@ -22,6 +22,8 @@ interface ChatHistoryItem {
 }
 
 interface ProjectInfo {
+  id: number;
+  name?: string;
   slug: string;
   workspace_root: string;
   board_slug?: string | null;
@@ -31,31 +33,47 @@ interface ProjectInfo {
 
 interface TeamMember {
   code: string;
-  role_code?: string;
+  name?: string;
+  role_code?: string | null;
   hermes_profile?: string | null;
   leader_flag?: boolean;
+  status?: string;
 }
 
 interface TeamResponse { members: TeamMember[] }
 
 interface UploadListResponse { items: UploadItem[] }
 interface UploadPostResponse { item?: UploadItem; detail?: string }
+interface ChatHistoryReply {
+  message_text: string;
+  agent_profile_code?: string;
+}
+interface ChatHistoryItem {
+  id: number;
+  message_text: string;
+  session_id?: string | null;
+  reply?: ChatHistoryReply;
+}
 interface ChatResponse {
   answer?: string;
   session_id?: string | null;
   leader_profile?: string | null;
+  agent_code?: string | null;
   workspace_root?: string;
+  assistant_text_persisted?: boolean;
   detail?: string;
 }
-interface Bubble { role: 'user' | 'assistant'; content: string }
+interface Bubble { role: 'user' | 'assistant'; content: string; agent_name?: string }
 
 const props = defineProps<{ projectId: number }>();
 const uploads = ref<UploadItem[]>([]);
 const attachedIds = ref<number[]>([]);
 const historyItems = ref<ChatHistoryItem[]>([]);
 const projectInfo = ref<ProjectInfo | null>(null);
-const teamLeader = ref<TeamMember | null>(null);
-const leaderProfile = ref('');
+const teamMembers = ref<TeamMember[]>([]);
+const selectedAgentCode = ref('');
+const activeMember = computed(() => teamMembers.value.find((member) => member.code === selectedAgentCode.value) ?? null);
+const activeProfile = computed(() => activeMember.value?.hermes_profile ?? '');
 const input = ref('');
 const bubbles = ref<Bubble[]>([]);
 const answerSession = ref('');
@@ -90,6 +108,19 @@ async function loadHistory() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const body = await response.json() as { items?: ChatHistoryItem[] };
     historyItems.value = body.items ?? [];
+    const chronological = [...historyItems.value].reverse();
+    bubbles.value = [];
+    for (const item of chronological) {
+      if (item.message_text?.trim()) bubbles.value.push({ role: 'user', content: item.message_text });
+      const replyText = item.reply?.message_text?.trim();
+      if (!replyText) continue;
+      const replyMember = teamMembers.value.find((member) => member.code === item.reply?.agent_profile_code);
+      bubbles.value.push({
+        role: 'assistant',
+        content: replyText,
+        agent_name: replyMember?.name || '项目成员',
+      });
+    }
   } catch {
     historyItems.value = [];
   }
@@ -104,17 +135,22 @@ async function loadContext() {
     if (projectResponse.ok) projectInfo.value = await projectResponse.json() as ProjectInfo;
     if (teamResponse.ok) {
       const team = await teamResponse.json() as TeamResponse;
-      teamLeader.value = (team.members ?? []).find((member) => member.leader_flag === true) ?? null;
-      leaderProfile.value = teamLeader.value?.hermes_profile ?? '';
+      teamMembers.value = team.members ?? [];
+      const currentExists = teamMembers.value.some((member) => member.code === selectedAgentCode.value);
+      if (!currentExists) {
+        const leader = teamMembers.value.find((member) => member.leader_flag === true);
+        selectedAgentCode.value = leader?.code ?? teamMembers.value[0]?.code ?? '';
+      }
     }
   } catch {
     projectInfo.value = null;
-    teamLeader.value = null;
+    teamMembers.value = [];
   }
 }
 
 onMounted(async () => {
-  await Promise.all([loadUploads(), loadHistory(), loadContext()]);
+  await Promise.all([loadUploads(), loadContext()]);
+  await loadHistory();
 });
 
 function extensionOf(filename: string): string {
@@ -186,6 +222,10 @@ function removeAttachment(id: number) {
 async function send() {
   const message = input.value.trim();
   if (!message || busyChat.value) return;
+  if (!activeProfile.value) {
+    chatError.value = '当前选中的项目成员尚未 Provision；先创建真实 Hermes profile，不伪造回答。';
+    return;
+  }
   chatError.value = '';
   bubbles.value.push({ role: 'user', content: message });
   input.value = '';
@@ -194,16 +234,18 @@ async function send() {
     const response = await fetch(`/api/projects/${props.projectId}/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message, upload_ids: attachedIds.value }),
+      body: JSON.stringify({
+        message,
+        upload_ids: attachedIds.value,
+        agent_code: selectedAgentCode.value || null,
+      }),
     });
     const body = await response.json() as ChatResponse;
     if (!response.ok) throw new Error(body.detail || `HTTP ${response.status}`);
     answerSession.value = body.session_id ?? '';
-    leaderProfile.value = body.leader_profile ?? leaderProfile.value;
-    bubbles.value.push({ role: 'assistant', content: body.answer || '(leader回答为空；未伪造)' });
-    await loadHistory();
+    bubbles.value.push({ role: 'assistant', content: body.answer || '(选中成员回答为空；未伪造)' });
   } catch (err) {
-    chatError.value = `Leader CLI桥失败：${(err as Error).message}`;
+    chatError.value = `项目成员 CLI桥失败：${(err as Error).message}`;
   } finally {
     busyChat.value = false;
   }
@@ -214,25 +256,25 @@ async function send() {
   <section class="oh-chat-thread">
     <header class="oh-chat-head">
       <div>
-        <h2>项目 Leader Chat</h2>
-        <p class="muted">真实leader profile `-z` one-shot · Hermes CLI桥；PDF/Word/TXT抽取、图片vision路径；DB只存用户消息+session。</p>
+        <h2>项目团队 Chat</h2>
+        <p class="muted">{{ activeMember?.name || '当前对话成员' }} · 选中成员的 Hermes CLI桥；PDF/Word/TXT抽取、图片vision路径；成功回答入历史。</p>
       </div>
     </header>
 
-    <article v-if="!leaderProfile" class="oh-info-card">
-      <strong>Leader profile 未 provision</strong>
-      <p class="muted">先到团队页 Provision Profiles；Chat不会伪造leader回答。</p>
+    <article v-if="!activeProfile" class="oh-info-card">
+      <strong>选中的项目成员未 Provision</strong>
+      <p class="muted">先创建真实 Hermes profile；Chat不会伪造选中成员回答。</p>
     </article>
 
-    <p class="oh-chat-meta">历史用户消息 {{ historyItems.length }} 条（assistant正文不入库） · session={{ answerSession || '尚未建立' }}</p>
+    <p class="oh-chat-meta">历史对话 {{ historyItems.length }} 条（用户+助手均入库） · session={{ answerSession || '尚未建立' }}</p>
     <div class="oh-chat-scroll">
       <article v-for="(bubble, index) in bubbles" :key="`c-${index}`" class="oh-message" :class="bubble.role">
-        <span class="who">{{ bubble.role === 'user' ? '我' : (leaderProfile || '项目 Leader') }}</span>
+        <span class="who">{{ bubble.role === 'user' ? '我' : (bubble.agent_name || activeMember?.name || activeProfile || '项目成员') }}</span>
         <p>{{ bubble.content }}</p>
       </article>
       <div v-if="!bubbles.length" class="oh-empty">
-        <strong>你想让项目 Leader 做什么？</strong>
-        <p class="muted">添加附件 → 发送；leader可读workspace docs/code，真实Hermes CLI执行，不伪造task_id。</p>
+        <strong>你想让哪个开发成员做什么？</strong>
+        <p class="muted">先选对话成员，再添加附件/发送；成员可读workspace docs/code，真实Hermes CLI执行，不伪造task_id。</p>
       </div>
     </div>
 
@@ -269,7 +311,7 @@ async function send() {
             v-model="input"
             rows="2"
             class="oh-chat-input"
-            placeholder="你想开发什么？让项目leader读附件/代码并回答或起草。"
+            placeholder="你想让当前选中的开发成员做什么？可读附件/代码并回答或起草。"
             :disabled="busyChat || uploading"
             @keydown.enter.exact.prevent="send"
           ></textarea>
@@ -277,15 +319,25 @@ async function send() {
 
         <div class="oh-composer-toolbar">
           <div class="oh-toolbar-left">
+            <label class="oh-agent-select">
+              <span>对话成员</span>
+              <select v-model="selectedAgentCode" title="选择本项目开发团队成员">
+                <option value="">选择成员</option>
+                <option v-for="member in teamMembers" :key="member.code"
+                        :value="member.code" :disabled="!member.hermes_profile">
+                  {{ member.name || '项目成员' }} · {{ member.leader_flag ? 'PM Leader' : '开发成员' }}
+                </option>
+              </select>
+            </label>
             <button class="oh-icon-button" type="button" title="附件库（已上传文件）" :class="{ 'open': libraryOpen }" @click="toggleLibrary">
               <svg aria-hidden viewBox="0 0 24 20" fill="none" stroke="#979797" stroke-width="2"><path d="M12 4v16"/><path d="M4 12h16"/></svg>
             </button>
             <button class="oh-icon-button" type="button" title="添加附件（pdf/docx/md/txt/png/jpg/webp）" @click="fileInput?.click()">
               <svg aria-hidden viewBox="0 0 24 22" fill="none" stroke="#979797" stroke-width="1.85"><path d="M21 11l-9 9a6 6 0 01-8.5-8.5l9-9a4 4 0 015.7 5.7l-9 9a2 2 0 01-2.8-2.8l8.5-8.5"/></svg>
             </button>
-            <button class="oh-pill" :class="{ 'open': leaderInfoOpen }" type="button" title="项目leader profile信息" @click="toggleLeaderInfo">
+            <button class="oh-pill" :class="{ 'open': leaderInfoOpen }" type="button" title="当前对话成员信息" @click="toggleLeaderInfo">
               <svg aria-hidden viewBox="0 0 24 22" fill="none" stroke="#979797" stroke-width="1.8"><rect x="7" y="7" width="10" height="10"/><path d="M9 3v4 M15 17v4 M3 10h4 M21 14h-4"/></svg>
-              <strong>{{ leaderProfile || '未provision' }}</strong>
+              <strong>{{ activeMember?.name || '选成员' }}</strong>
               <span class="caret">
                 <svg aria-hidden viewBox="0 0 24 20" fill="none" stroke="#979797" stroke-width="1.85"><path d="M6 9l6 7 6-7"/></svg>
               </span>
@@ -304,7 +356,7 @@ async function send() {
             <button
               class="oh-send-button"
               type="submit"
-              aria-label="发送给项目leader"
+              aria-label="发送给当前对话成员"
               :disabled="busyChat || !input.trim()"
               @click.prevent="send"
             >
@@ -327,7 +379,7 @@ async function send() {
       <div class="oh-composer-chips">
         <button class="oh-chip selected" type="button" @click="toggleWorkspaceInfo">
           <svg aria-hidden viewBox="0 0 24 20" fill="none" stroke="#979797" stroke-width="1.8"><path d="M3 5h6l2-2h10v14H3z"/></svg>
-          <strong>{{ projectInfo?.slug || `项目#${projectId}` }}</strong>
+          <strong>{{ projectInfo?.name || '项目工作台' }}</strong>
           <span class="caret">
             <svg aria-hidden viewBox="0 0 24 20" fill="none" stroke="#979797" stroke-width="1.85"><path d="M6 9l6 7 6-7"/></svg>
           </span>
@@ -362,10 +414,11 @@ async function send() {
       </div>
 
       <div v-if="leaderInfoOpen" class="oh-popover oh-popover-info">
-        <p class="oh-popover-title">项目负责人</p>
-        <div class="oh-detail-row"><span>Hermes Profile</span><strong>{{ profileLabel(leaderProfile) }}</strong></div>
-        <div class="oh-detail-row"><span>Agent 标识</span><strong>{{ teamLeader?.code || '-' }}</strong></div>
-        <div class="oh-detail-row"><span>团队角色</span><strong>{{ teamLeader?.role_code || 'commander' }}</strong></div>
+        <p class="oh-popover-title">当前对话成员</p>
+        <div class="oh-detail-row"><span>成员名称</span><strong>{{ activeMember?.name || '-' }}</strong></div>
+        <div class="oh-detail-row"><span>团队角色</span><strong>{{ activeMember?.leader_flag ? 'PM Leader' : (activeMember?.role_code || '开发成员') }}</strong></div>
+        <div class="oh-detail-row"><span>Hermes Profile</span><strong>{{ profileLabel(activeProfile) }}</strong></div>
+        <div class="oh-detail-row"><span>Profile状态</span><strong>{{ activeMember?.status || 'unlinked' }}</strong></div>
       </div>
 
       <p v-if="chatError" class="inline-error">{{ chatError }}</p>
@@ -382,4 +435,31 @@ async function send() {
   text-align: center;
 }
 .oh-file-chip > svg { flex: none; width: 14px; height: 12px; }
+
+.oh-agent-select {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: .38rem;
+}
+
+.oh-agent-select > span {
+  color: var(--muted);
+  font-size: clamp(.68rem, 1.6vw, .78rem);
+}
+
+.oh-agent-select > select {
+  min-width: 0;
+  max-width: min(13rem, 38vw);
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: .48rem;
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.oh-composer-toolbar,
+.oh-toolbar-left {
+  gap: clamp(.45rem, 1vw, .65rem);
+}
 </style>

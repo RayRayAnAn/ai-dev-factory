@@ -10,7 +10,7 @@ from sqlmodel import Session, SQLModel, select
 from app.accounts import can_access_project
 from app.db import get_session
 from app.hermes_lifecycle import remove_agent_hermes_state
-from app.models import AgentProfile, AgentProfileCreate, Project, RoleTemplate, engine
+from app.models import AgentProfile, AgentProfileCreate, Project, ProjectAgentBinding, RoleTemplate, engine
 from app.routers.agents import serialize_agent
 from app.routers.role_templates import _seed_defaults
 
@@ -69,13 +69,16 @@ def create_project_agent(project_id: int, payload: AgentProfileCreate, request: 
     if role_code not in PROJECT_ROLES:
         raise HTTPException(status_code=422, detail=f"项目角色未知：{role_code or 'empty'}；允许 {sorted(PROJECT_ROLES)}")
     with Session(engine, expire_on_commit=False) as session:
-        _project_or_404(session, project_id, request)
+        project = _project_or_404(session, project_id, request)
         if payload.leader_flag and _has_other_leader(session, project_id):
             raise HTTPException(status_code=409, detail="该项目已有 leader；一个项目只允许一个 leader")
         _seed_defaults(session)
         template = session.exec(
             select(RoleTemplate).where(RoleTemplate.code == (payload.template_code or role_code))
         ).first()
+        bound_id = payload.bound_account_id if payload.bound_account_id is not None else project.owner_account_id
+        if bound_id != project.owner_account_id:
+            raise HTTPException(status_code=422, detail="当前MVP只允许绑定项目 owner 账号")
         record = AgentProfile(
             code=payload.code.strip(),
             name=payload.name or (template.name if template else role_code),
@@ -88,9 +91,20 @@ def create_project_agent(project_id: int, payload: AgentProfileCreate, request: 
             skills_json=payload.skills_json or (template.skills_json if template else "[]"),
             tools_json=payload.tools_json or (template.tools_json if template else "[]"),
             mcp_json=payload.mcp_json or (template.mcp_json if template else "[]"),
+            api_key_env=(payload.api_key_env or "").strip() or None,
             status="unlinked",  # no live spawn claim until verified
         )
         session.add(record)
+        try:
+            session.flush()
+        except IntegrityError:
+            raise HTTPException(status_code=409, detail="AgentProfile code 已存在") from None
+        session.add(ProjectAgentBinding(
+            project_id=project_id,
+            agent_profile_id=record.id or 0,
+            bound_account_id=bound_id,
+            soul_md=(payload.soul_md or "").strip(),
+        ))
         try:
             session.commit()
         except IntegrityError:

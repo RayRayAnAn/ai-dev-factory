@@ -15,7 +15,7 @@ const isLoginRoute = computed(() => route.path === '/login');
 
 const navItems = [
   { label: '总览', path: '/dashboard', icon: 'home' },
-  { label: '项目IDE', path: '/projects', icon: 'projects' },
+  { label: '项目开发', path: '/projects', icon: 'projects' },
   { label: '看板', path: '/board', icon: 'board' },
   { label: '执行通道', path: '/execution', icon: 'execution' },
   { label: '全部入口', path: '/settings', icon: 'settings' },

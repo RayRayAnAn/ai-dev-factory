@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
+import socket
 from pathlib import Path
 from typing import Optional
 
@@ -24,13 +26,19 @@ from app.models import (
     FeatureTaskDraft,
     KanbanTaskLink,
     Project,
+    ProjectAgentBinding,
     ProjectCreate,
+    ProjectEnvironment,
+    ProjectFullCreate,
     ProjectMember,
+    ProjectTeamMemberInput,
     ProjectUpdate,
+    RoleTemplate,
     TaskArtifact,
 )
 from app.hermes_lifecycle import remove_project_hermes_state
 from app.routers.project_docs import copy_lifecycle_into_root
+from app.routers.role_templates import _seed_defaults
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -54,6 +62,222 @@ def serialize_project(project: Project) -> dict:
         "deleted": project.deleted,
         "created_at": project.created_at.isoformat(),
     }
+
+
+def serialize_environment(env: Optional[ProjectEnvironment]) -> dict:
+    if env is None:
+        return {"status": "unconfigured", "reason": "项目尚未保存环境配置"}
+    return {
+        "status": "ok",
+        "project_id": env.project_id,
+        "description_md": env.description_md,
+        "git_url": env.git_url or None,
+        "constraints_md": env.constraints_md,
+        "database_kind": env.database_kind or None,
+        "database_url": env.database_url or None,  # no plaintext password in this registry
+        "database_user": env.database_user or None,
+        "db_password_env": env.db_password_env or None,  # env-var name only
+        "frontend_type": env.frontend_type,
+        "frontend_directory": env.frontend_directory or None,
+        "frontend_stack": env.frontend_stack,
+        "frontend_port": env.frontend_port,
+        "backend_type": env.backend_type,
+        "backend_directory": env.backend_directory or None,
+        "backend_jdk_version": env.backend_jdk_version or None,
+        "backend_root_package": env.backend_root_package or None,
+        "backend_runtime_context": env.backend_runtime_context or None,
+        "backend_stack": env.backend_stack,
+        "backend_log_path": env.backend_log_path or None,
+        "backend_port": env.backend_port,
+        "runtime_host": env.runtime_host,
+    }
+
+
+def _clean_git_url(raw: Optional[str]) -> Optional[str]:
+    value = (raw or "").strip()
+    if not value:
+        return None
+    if len(value) > 1024:
+        raise HTTPException(status_code=422, detail="Git地址过长")
+    if "://" in value and "@" in value.split("://", 1)[1].split("/", 1)[0] and ":" in value.split("://", 1)[1].split("@", 1)[0]:
+        raise HTTPException(status_code=422, detail="Git地址不得内嵌用户名/密码；私库用SSH或令牌环境变量")
+    return value
+
+
+def _check_port(value: Optional[int], label: str) -> int:
+    if value is None or not isinstance(value, int):
+        raise HTTPException(status_code=422, detail=f"{label}必填，1–65535")
+    if value < 1 or value > 65535:
+        raise HTTPException(status_code=422, detail=f"{label}需1–65535")
+    return value
+
+
+def _repo_from_git_url(value: Optional[str]) -> tuple[Optional[str], Optional[str]]:
+    if not value:
+        return None, None
+    raw = value.strip().rstrip("/")
+    if raw.endswith(".git"):
+        raw = raw[:-4]
+    parts = [part for part in re.split(r"[/:]", raw) if part and part not in {"https", "http", "ssh", "git", "com"}]
+    if len(parts) >= 2 and parts[-1] != "github":
+        return parts[-2], parts[-1]
+    return None, None
+
+
+def _project_or_visible(session: Session, project_id: int, request: Request) -> Project:
+    account = current_account(request)
+    project = session.get(Project, project_id)
+    if not _owner_visible(project, account.id if account else None):
+        raise HTTPException(status_code=404, detail="项目不存在或不属于当前账号")
+    return project
+
+
+@router.post("/full", status_code=201)
+def create_project_full(payload: ProjectFullCreate, request: Request, session: Session = Depends(get_session)):
+    account = current_account(request)
+    if account is None:
+        raise HTTPException(status_code=401, detail="请先登录后再创建项目")
+    slug = payload.slug.strip().lower()
+    name = payload.name.strip()
+    if not name or not slug:
+        raise HTTPException(status_code=422, detail="项目名称与项目标识必填")
+    if session.exec(select(Project).where(Project.slug == slug)).first() is not None:
+        raise HTTPException(status_code=409, detail="项目标识已存在")
+    _seed_defaults(session)
+    default_branch = (payload.default_branch or "main").strip() or "main"
+    git_url = _clean_git_url(payload.git_url)
+    repo_owner, repo_name = _repo_from_git_url(git_url)
+    front_port = _check_port(payload.environment.frontend_port, "前端端口")
+    back_port = _check_port(payload.environment.backend_port, "后端端口")
+
+    workspace_root = str(_account_owned_root(account.id, slug, None))
+    project = Project(
+        name=name,
+        slug=slug,
+        owner_account_id=account.id,
+        workspace_root=workspace_root,
+        repo_owner=repo_owner,
+        repo_name=repo_name,
+        default_branch=default_branch,
+        board_slug=slug,
+    )
+    session.add(project)
+    try:
+        session.flush()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(status_code=409, detail="项目标识已存在") from None
+
+    env = ProjectEnvironment(
+        project_id=project.id or 0,
+        description_md=(payload.description or "").strip(),
+        git_url=git_url,
+        constraints_md=(payload.environment.constraints_md or "").strip(),
+        database_kind=(payload.environment.database_kind or None),
+        database_url=(payload.environment.database_url or "").strip() or None,
+        database_user=(payload.environment.database_user or "").strip() or None,
+        db_password_env=(payload.environment.db_password_env or "").strip() or None,  # name only
+        frontend_type=(payload.environment.frontend_type or "vue3").strip(),
+        frontend_directory=(payload.environment.frontend_directory or "").strip() or None,
+        frontend_stack=(payload.environment.frontend_stack or "Vue3/Vite/Tailwind").strip(),
+        frontend_port=front_port,
+        backend_type=(payload.environment.backend_type or "fastapi").strip(),
+        backend_directory=(payload.environment.backend_directory or "").strip() or None,
+        backend_jdk_version=(payload.environment.backend_jdk_version or "").strip() or None,
+        backend_root_package=(payload.environment.backend_root_package or "").strip() or None,
+        backend_runtime_context=(payload.environment.backend_runtime_context or "").strip() or None,
+        backend_stack=(payload.environment.backend_stack or "FastAPI/Uvicorn/SQLite").strip(),
+        backend_log_path=(payload.environment.backend_log_path or "").strip() or None,
+        backend_port=back_port,
+    )
+    session.add(env)
+
+    members = list(payload.team_members or [])
+    if not any(member.leader_flag for member in members):
+        members.insert(0, ProjectTeamMemberInput(
+            role_code="product-manager", template_code="product-manager",
+            employee_name="项目经理 Agent", leader_flag=True,
+        ))
+    leaders = [member for member in members if member.leader_flag]
+    if len(leaders) != 1:
+        raise HTTPException(status_code=422, detail="项目团队只允许一个默认PM Leader")
+    leader = leaders[0]
+    if (leader.template_code or leader.role_code).strip() != "product-manager":
+        raise HTTPException(status_code=422, detail="默认PM Leader角色必须为product-manager")
+    allowed_roles = {"dev-ray", "product-manager", "dev-master", "test-master", "code-reviewer", "ci-runner"}
+    roles_seen: set[str] = set()
+    created_agents: list[AgentProfile] = []
+    for index, member in enumerate(members):
+        role_code = (member.template_code or member.role_code or "").strip()
+        if role_code not in allowed_roles:
+            raise HTTPException(status_code=422, detail=f"团队成员角色未知：{role_code}")
+        if role_code in roles_seen:
+            raise HTTPException(status_code=422, detail=f"团队成员角色重复：{role_code}")
+        roles_seen.add(role_code)
+        template = session.exec(select(RoleTemplate).where(RoleTemplate.code == role_code)).first()
+        if template is None:
+            raise HTTPException(status_code=422, detail=f"角色模板尚未初始化：{role_code}")
+        bound_id = member.bound_account_id if member.bound_account_id is not None else account.id
+        if bound_id != account.id:
+            raise HTTPException(status_code=422, detail="当前MVP只允许绑定项目 owner 账号")
+        code = f"{slug}-pm-leader" if member.leader_flag else f"{slug}-{role_code}-{index + 1}"
+        employee_name = (member.employee_name or "").strip() or template.name
+        profile = AgentProfile(
+            code=code,
+            name=employee_name[:64],
+            role_description=(member.soul_md or template.role_description or "").strip(),
+            template_code=role_code,
+            project_id=project.id,
+            leader_flag=bool(member.leader_flag),
+            role_code=role_code,
+            model_profile_id=member.model_profile_id,
+            skills_json=template.skills_json or "[]",
+            tools_json=template.tools_json or "[]",
+            mcp_json=template.mcp_json or "[]",
+            api_key_env=(member.api_key_env or "").strip() or None,
+            status="unlinked",
+        )
+        session.add(profile)
+        try:
+            session.flush()
+        except IntegrityError:
+            session.rollback()
+            raise HTTPException(status_code=409, detail="项目团队成员代号已存在") from None
+        session.add(ProjectAgentBinding(
+            project_id=project.id,
+            agent_profile_id=profile.id or 0,
+            bound_account_id=bound_id,
+            soul_md=(member.soul_md or "").strip(),
+        ))
+        created_agents.append(profile)
+
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(status_code=409, detail="项目或团队成员标识冲突") from None
+    session.refresh(project)
+    init_info = copy_lifecycle_into_root(Path(project.workspace_root).resolve())
+    body = serialize_project(project)
+    body["environment"] = serialize_environment(session.exec(
+        select(ProjectEnvironment).where(ProjectEnvironment.project_id == project.id)
+    ).first())
+    from app.routers.agents import serialize_agent
+    body["team"] = {
+        "status": "ok",
+        "count": len(created_agents),
+        "leader_code": leader_profile_from_members(created_agents),
+        "items": [serialize_agent(item) for item in created_agents],
+    }
+    body["workspace_init"] = init_info
+    return body
+
+
+def leader_profile_from_members(items: list[AgentProfile]) -> Optional[str]:
+    for item in items:
+        if item.leader_flag:
+            return item.code
+    return None
 
 
 def _owner_visible(project: Optional[Project], account_id: Optional[int]) -> bool:
@@ -154,6 +378,44 @@ def get_project(project_id: int, request: Request, session: Session = Depends(ge
     if not _owner_visible(project, account.id if account else None):
         raise HTTPException(status_code=404, detail="项目不存在")
     return serialize_project(project)
+
+
+@router.get("/{project_id}/environment")
+def get_project_environment(project_id: int, request: Request, session: Session = Depends(get_session)):
+    project = _project_or_visible(session, project_id, request)
+    env = session.exec(select(ProjectEnvironment).where(ProjectEnvironment.project_id == project.id)).first()
+    return serialize_environment(env)
+
+
+@router.get("/{project_id}/runtime")
+def get_project_runtime(project_id: int, request: Request, session: Session = Depends(get_session)):
+    project = _project_or_visible(session, project_id, request)
+    env = session.exec(select(ProjectEnvironment).where(ProjectEnvironment.project_id == project.id)).first()
+    if env is None:
+        return {"status": "unconfigured", "reason": "项目尚未保存前端/后端端口配置"}
+    host = env.runtime_host or "127.0.0.1"
+
+    def probe(port: Optional[int]) -> dict:
+        if port is None or not (1 <= int(port) <= 65535):
+            return {"address": f"{host}:未配置", "status": "unconfigured"}
+        address = f"{host}:{port}"
+        try:
+            with socket.create_connection((host, int(port)), timeout=0.35):
+                return {"address": address, "status": "online"}
+        except OSError:
+            return {"address": address, "status": "offline"}
+
+    front = probe(env.frontend_port)
+    back = probe(env.backend_port)
+    return {
+        "status": "ok",
+        "project_id": project.id,
+        "runtime_host": host,
+        "frontend": {"type": env.frontend_type, "stack": env.frontend_stack, **front},
+        "backend": {"type": env.backend_type, "stack": env.backend_stack,
+                    "runtime_context": env.backend_runtime_context or None, **back},
+        "reason": "online only when a real TCP probe succeeds; offline is honest",
+    }
 
 
 @router.patch("/{project_id}")

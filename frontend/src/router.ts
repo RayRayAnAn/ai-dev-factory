@@ -1,9 +1,10 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
-import { fetchJson } from './api.ts';
-import type { AccountSessionResponse } from './types.ts';
+import { ApiError, fetchJson } from './api.ts';
+import type { AccountSessionResponse, Project } from './types.ts';
 import DashboardView from './views/DashboardView.vue';
 import ProjectsView from './views/ProjectsView.vue';
 import ProjectIdeView from './views/ProjectIdeView.vue';
+import ProjectDevWorkbenchView from './views/ProjectDevWorkbenchView.vue';
 import DocsView from './views/DocsView.vue';
 import FeaturesView from './views/FeaturesView.vue';
 import BoardView from './views/BoardView.vue';
@@ -19,7 +20,8 @@ const router = createRouter({
     { path: '/', redirect: '/dashboard' },
     { path: '/dashboard', component: DashboardView, meta: { label: '总览' } },
     { path: '/projects', component: ProjectsView, meta: { label: '项目' } },
-    { path: '/projects/:id', component: ProjectIdeView, props: true, meta: { label: '项目 IDE' } },
+    { path: '/projects/:id', component: ProjectDevWorkbenchView, props: true, meta: { label: '项目开发页' } },
+    { path: '/projects/:id/ide', component: ProjectIdeView, props: true, meta: { label: '高级项目工作区' } },
     { path: '/docs', component: DocsView, meta: { label: '文档' } },
     { path: '/features', component: FeaturesView, meta: { label: 'Feature' } },
     { path: '/board', component: BoardView, meta: { label: '看板' } },
@@ -35,9 +37,22 @@ router.beforeEach(async (to) => {
   if (to.path === '/login') return true;
   try {
     const session = await fetchJson<AccountSessionResponse>('/api/accounts/me');
-    if (session.account) return true;
-  } catch {
-    // no session cookie: authentication entry owns the redirect
+    if (!session.account) throw new ApiError('no_session', 401);
+    const match = /^\/projects\/([^/]+)/.exec(to.path);
+    if (match) {
+      const projectId = Number.parseInt(match[1], 10);
+      if (!Number.isInteger(projectId) || projectId < 1) {
+        return { path: '/projects' };
+      }
+      const project = await fetchJson<Project>(`/api/projects/${projectId}`);
+      if (!project?.id) return { path: '/projects' };
+    }
+    return true;
+  } catch (err) {
+    if (err instanceof ApiError && err.statusCode === 404) {
+      return { path: '/projects' };
+    }
+    // no session cookie or project read failure: authentication entry owns the redirect
   }
   return { path: '/login', query: { redirect: to.fullPath || '/dashboard' } };
 });

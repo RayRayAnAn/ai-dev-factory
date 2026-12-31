@@ -55,22 +55,27 @@ def test_project_chat_bridge_response_and_db_policy(client, monkeypatch, tmp_pat
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["answer"] == "ANSWER-CHAT-SMOKE-XYZ"
-    assert body["session_id"] == "fake-session-1" and body["assistant_text_persisted"] is False
+    assert body["session_id"] == "fake-session-1" and body["assistant_text_persisted"] is True
     assert body["leader_profile"] == "chat-smoke-leader-ns"
+    assert body["agent_code"] == "chat-leader"
 
-    from app.models import ProjectChatMessage, engine
+    from app.models import ProjectChatMessage, ProjectChatReply, engine
     with Session(engine) as session:
         rows = session.exec(select(ProjectChatMessage)).all()
         assert len(rows) == 1
         row = rows[0]
-        assert "附件CHAT-SMOKE-XYZ" not in row.message_text, "assistant body/token must not be stored"
+        assert "附件CHAT-SMOKE-XYZ" not in row.message_text, "user message only"
         assert json.loads(row.upload_ids_json) == [upload_id]
         assert row.session_id == "fake-session-1"
+        replies = session.exec(select(ProjectChatReply)).all()
+        assert len(replies) == 1 and replies[0].answer_text == "ANSWER-CHAT-SMOKE-XYZ"
+        assert replies[0].agent_profile_code == "chat-leader"
 
     history = client.get(f"/api/projects/{project['id']}/chat").json()
-    assert history["count"] == 1 and history["assistant_text_persisted"] is False
+    assert history["count"] == 1 and history["assistant_text_persisted"] is True
     item = history["items"][0]
-    assert "answer" not in item and item["session_id"] == "fake-session-1"
+    assert item["session_id"] == "fake-session-1"
+    assert item["reply"]["role"] == "assistant" and item["reply"]["message_text"] == "ANSWER-CHAT-SMOKE-XYZ"
 
 
 def test_chat_leader_missing_and_cli_failure(client, monkeypatch, tmp_path):

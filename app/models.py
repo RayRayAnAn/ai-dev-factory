@@ -210,6 +210,9 @@ class AgentProfileCreate(SQLModel):
     skills_json: Optional[str] = None
     tools_json: Optional[str] = None
     mcp_json: Optional[str] = None
+    bound_account_id: Optional[int] = None  # project roster binding; optional for legacy global agents
+    soul_md: Optional[str] = None  # per-project member SOUL; stored separately
+    api_key_env: Optional[str] = None  # env-var name only; AgentProfile.api_key_env remains registry label
 
 
 class ProjectCreate(SQLModel):
@@ -220,6 +223,47 @@ class ProjectCreate(SQLModel):
     repo_name: Optional[str] = None
     default_branch: str = "main"
     board_slug: Optional[str] = None
+
+
+class ProjectTeamMemberInput(SQLModel):
+    role_code: str
+    template_code: Optional[str] = None
+    employee_name: Optional[str] = None  # display name only; profile code generated server-side
+    leader_flag: bool = False
+    bound_account_id: Optional[int] = None
+    model_profile_id: Optional[int] = None
+    soul_md: Optional[str] = None
+    api_key_env: Optional[str] = None  # env-var name only, never a secret value
+
+
+class ProjectEnvironmentInput(SQLModel):
+    constraints_md: str = ""
+    database_kind: Optional[str] = None
+    database_url: Optional[str] = None
+    database_user: Optional[str] = None
+    db_password_env: Optional[str] = None  # env-var name only, never plaintext
+    frontend_type: str = "vue3"
+    frontend_directory: Optional[str] = None
+    frontend_stack: str = "Vue3/Vite/Tailwind"
+    frontend_port: Optional[int] = None
+    backend_type: str = "fastapi"
+    backend_directory: Optional[str] = None
+    backend_jdk_version: Optional[str] = None
+    backend_root_package: Optional[str] = None
+    backend_runtime_context: Optional[str] = None
+    backend_stack: str = "FastAPI/Uvicorn/SQLite"
+    backend_log_path: Optional[str] = None
+    backend_port: Optional[int] = None
+
+
+class ProjectFullCreate(SQLModel):
+    name: str
+    slug: str
+    description: Optional[str] = None  # project overview stored in ProjectEnvironment.description_md
+    git_url: Optional[str] = None  # remote only; credentials from SSH/token env, not this field
+    default_branch: str = "main"
+    environment: ProjectEnvironmentInput = Field(default_factory=ProjectEnvironmentInput)
+    team_members: list[ProjectTeamMemberInput] = Field(default_factory=list)
 
 
 class ProjectUpdate(SQLModel):
@@ -481,6 +525,54 @@ class ProjectChatMessage(SQLModel, table=True):
     leader_profile: Optional[str] = None  # real project leader Hermes namespace
     session_id: Optional[str] = Field(default=None, index=True)  # CLI usage-file session id for resume
     role: str = "user"
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class ProjectChatReply(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: int = Field(index=True)
+    user_message_id: Optional[int] = Field(default=None, index=True)  # links the persisted user turn
+    agent_profile_code: str = Field(index=True)  # selected project roster code, not global id
+    hermes_profile: Optional[str] = None  # actual profile used for the CLI bridge
+    answer_text: str = ""  # assistant body persisted only after a successful verified call
+    session_id: Optional[str] = Field(default=None, index=True)
+    usage_json: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class ProjectEnvironment(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: int = Field(index=True, unique=True)  # one explicit environment record per project
+    description_md: str = ""
+    git_url: Optional[str] = None  # sanitized remote only; no embedded credentials
+    constraints_md: str = ""
+    database_kind: Optional[str] = None  # sqlite/postgres/mysql; registry label only
+    database_url: Optional[str] = None  # host/db path without plaintext password
+    database_user: Optional[str] = None
+    db_password_env: Optional[str] = None  # env-var name only; secret value never stored
+    frontend_type: str = "vue3"
+    frontend_directory: Optional[str] = None
+    frontend_stack: str = "Vue3/Vite/Tailwind"
+    frontend_port: Optional[int] = None
+    backend_type: str = "fastapi"
+    backend_directory: Optional[str] = None
+    backend_jdk_version: Optional[str] = None  # only when backend_type declares Java/JDK
+    backend_root_package: Optional[str] = None
+    backend_runtime_context: Optional[str] = None
+    backend_stack: str = "FastAPI/Uvicorn/SQLite"
+    backend_log_path: Optional[str] = None
+    backend_port: Optional[int] = None
+    runtime_host: str = "127.0.0.1"  # local address only; probe status never fabricated
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class ProjectAgentBinding(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: int = Field(index=True)
+    agent_profile_id: int = Field(index=True, unique=True)  # roster record; never a Hermes namespace
+    bound_account_id: Optional[int] = Field(default=None, index=True)  # owner account by default
+    soul_md: str = ""  # selected member SOUL; stored separately to avoid altering legacy rows
     created_at: datetime = Field(default_factory=utcnow)
 
 

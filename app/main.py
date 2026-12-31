@@ -20,6 +20,7 @@ from app.routers.cards import router as cards_router
 from app.routers.chat import router as chat_router
 from app.routers.docs import router as docs_router
 from app.routers.github import router as github_router
+from app.routers.git_branches import router as git_branches_router
 from app.routers.jobs import router as jobs_router
 from app.routers.models_registry import router as models_router
 from app.routers.notifications import router as notifications_router
@@ -89,7 +90,7 @@ async def product_project_owner_gate(request: Request, call_next):
 
 for router in [health_router, accounts_router, role_templates_router, projects_router, project_team_router, project_provision_router, project_uploads_router, project_chat_router, project_docs_router, kanban_dispatch_router, features_router, docs_router,
                cards_router, execution_router, workspace_router, chat_router, terminal_router,
-               github_router, cron_router, models_router, agents_router,
+               github_router, git_branches_router, cron_router, models_router, agents_router,
                audit_router, auth_router, artifacts_router,
                jobs_router, notifications_router,
                membership_router, vault_router]:

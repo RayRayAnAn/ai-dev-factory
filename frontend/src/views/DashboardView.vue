@@ -115,7 +115,7 @@ const projectStats = computed(() => {
         <RouterLink :to="nextAction.to" class="btn btn-primary">{{ nextAction.label }}</RouterLink>
         <RouterLink :to="`/projects/${activeProject?.id}`" class="btn btn-ghost">
           <Icon name="projects" :size="17" />
-          打开项目 IDE
+          进入项目开发页
         </RouterLink>
       </footer>
     </article>

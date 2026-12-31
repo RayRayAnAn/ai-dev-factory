@@ -25,6 +25,8 @@ from app.main import app
 def reset_db():
     from sqlmodel import SQLModel
 
+    # Account-owned test projects must never write docs into the real user home.
+    os.environ["PROJECT_DOCS_BASE_ROOT"] = "/tmp/ai-dev-factory-test-docs"
     SQLModel.metadata.drop_all(engine)
     init_db()
     yield

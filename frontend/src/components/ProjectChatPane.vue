@@ -319,10 +319,9 @@ async function send() {
 
         <div class="oh-composer-toolbar">
           <div class="oh-toolbar-left">
-            <label class="oh-agent-select">
-              <span>对话成员</span>
+            <label class="oh-agent-select" aria-label="选择对话成员">
               <select v-model="selectedAgentCode" title="选择本项目开发团队成员">
-                <option value="">选择成员</option>
+                <option value="">对话成员 · 选择成员</option>
                 <option v-for="member in teamMembers" :key="member.code"
                         :value="member.code" :disabled="!member.hermes_profile">
                   {{ member.name || '项目成员' }} · {{ member.leader_flag ? 'PM Leader' : '开发成员' }}
@@ -344,15 +343,6 @@ async function send() {
             </button>
           </div>
           <div class="oh-toolbar-right">
-            <button
-              class="oh-icon-button"
-              type="button"
-              aria-label="语音听写未接入MVP（disabled）"
-              title="语音听写未接入MVP；禁用不伪造转写"
-              disabled
-            >
-              <svg aria-hidden viewBox="0 0 24 22" fill="none" stroke="#565656" stroke-width="1.8"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 10a7 6.8 0 0014 0"/><path d="M12 18v3"/></svg>
-            </button>
             <button
               class="oh-send-button"
               type="submit"
@@ -440,22 +430,35 @@ async function send() {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: .38rem;
-}
-
-.oh-agent-select > span {
-  color: var(--muted);
-  font-size: clamp(.68rem, 1.6vw, .78rem);
 }
 
 .oh-agent-select > select {
+  appearance: none;
   min-width: 0;
   max-width: min(13rem, 38vw);
   min-height: 36px;
-  border: 1px solid var(--line);
-  border-radius: .48rem;
-  background: var(--surface-2);
-  color: var(--ink);
+  padding-right: 1.95rem;
+  border: 1px solid rgba(255, 253, 252, .16);
+  border-radius: .52rem;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8' viewBox='0 0 24 20' fill='none' stroke='%23979797' stroke-width='2.1'%3E%3Cpath d='M6 9l6 7 6-7'/%3E%3C/svg%3E")
+    no-repeat right .68rem center,
+    #282828;
+  color: #ececec;
+  transition:
+    border-color .18s ease,
+    background-color .2s ease,
+    box-shadow .22s ease;
+}
+
+.oh-agent-select > select:hover {
+  border-color: rgba(255, 253, 252, .32);
+}
+
+.oh-agent-select > select:focus-visible {
+  outline: none;
+  border-color: rgba(255, 253, 252, .42);
+  box-shadow: 0 0 0 .16rem rgba(255, 253, 252, .08);
 }
 
 .oh-composer-toolbar,

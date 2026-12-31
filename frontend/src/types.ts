@@ -12,6 +12,8 @@ export interface Project {
   slug: string;
   owner_account_id?: number | null;
   workspace_root: string;
+  docs_root?: string | null;
+  docs_independent_of_git?: boolean;
   repo_owner?: string | null;
   repo_name?: string | null;
   default_branch: string;

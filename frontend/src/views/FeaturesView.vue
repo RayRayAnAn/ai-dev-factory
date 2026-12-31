@@ -189,9 +189,7 @@ function tone(feature: Feature) {
 <template>
   <section class="page-head">
     <div>
-      <p class="kicker">FEATURE BACKLOG</p>
-      <h1>Feature backlog</h1>
-
+      <h1>功能需求</h1>
     </div>
   </section>
 

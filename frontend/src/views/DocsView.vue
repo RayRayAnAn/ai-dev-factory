@@ -146,9 +146,7 @@ function toggleDoc(docId: number) {
 <template>
   <section class="page-head">
     <div>
-      <p class="kicker">DOCUMENT LIFECYCLE</p>
-      <h1>文档 registry</h1>
-
+      <h1>文档中心</h1>
     </div>
   </section>
 

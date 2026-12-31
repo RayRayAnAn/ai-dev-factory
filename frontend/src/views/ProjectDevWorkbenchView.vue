@@ -162,7 +162,7 @@ function runtimeLabel(status?: string): string {
         <h2>项目文件</h2>
         <div class="explorer-switch">
           <button type="button" :class="{ active: leftMode === 'code' }" @click="leftMode = 'code'; loadFiles('')">代码目录</button>
-          <button type="button" :class="{ active: leftMode === 'docs' }" @click="leftMode = 'docs'; loadDocsTree()">文档上传目录</button>
+          <button type="button" :class="{ active: leftMode === 'docs' }" @click="leftMode = 'docs'; loadDocsTree()">文档目录（不入 Git）</button>
         </div>
       </header>
 
@@ -178,9 +178,13 @@ function runtimeLabel(status?: string): string {
           <button v-for="entry in listing.items" :key="entry.path"
                   class="file-row" type="button"
                   @click="entry.type === 'dir' ? loadFiles(entry.path) : openFile(entry.path)">
-            <span class="file-type">{{ entry.type === 'dir' ? 'DIR' : 'FILE' }}</span>
+            <span class="file-icon" aria-hidden>
+              <svg v-if="entry.type === 'dir'" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5h6l2-2h10v14H3z"/></svg>
+              <svg v-else viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2h7l5 5v13H6z"/><path d="M13 2v6h6"/></svg>
+            </span>
             <span class="file-name">{{ entry.name }}</span>
-            <span class="file-meta">{{ fileSize(entry.size) }}</span>
+            <small v-if="entry.type === 'dir'" class="file-meta">文件夹</small>
+            <span v-else class="pill-badge badge-neutral file-meta">{{ fileSize(entry.size) }}</span>
           </button>
         </div>
         <p v-else class="empty-state"><strong>代码目录为空或不可读</strong></p>
@@ -189,9 +193,9 @@ function runtimeLabel(status?: string): string {
       </template>
 
       <template v-else>
-        <p class="field-hint">项目文档按 00–08 阶段存放；上传附件在中间 Chat，不伪造目录。</p>
+        <p class="field-hint">文档模板与上传文件存放在独立文档库；不随代码 Git 提交推送。</p>
         <div class="explorer-path">
-          <span>项目文档上传目录</span>
+          <span><strong>独立文档目录</strong> · {{ project?.docs_independent_of_git ? '不入 Git' : '项目内目录' }}</span>
           <button class="btn btn-ghost" type="button" :disabled="loadingDocs" @click="loadDocsTree">
             {{ loadingDocs ? '刷新中…' : '刷新目录' }}
           </button>
@@ -199,11 +203,15 @@ function runtimeLabel(status?: string): string {
         <template v-if="docsTree?.status === 'ok' && docsTree.groups">
           <div class="dev-doc-groups">
             <article v-for="group in docsTree.groups" :key="`doc-${group.stage_dir}`" class="dev-doc-group">
-              <strong>{{ group.stage_dir }} 阶段目录</strong>
-              <span class="muted">{{ group.files.length }}份文件</span>
+              <header>
+                <span class="doc-folder-icon" aria-hidden><svg viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5h6l2-2h10v14H3z"/></svg></span>
+                <strong>{{ group.stage_dir }}</strong>
+                <span class="pill-badge badge-neutral">{{ group.files.length }}份</span>
+              </header>
               <ul class="dev-doc-files">
-                <li v-for="file in group.files.slice(0, 5)" :key="`f-${group.stage_dir}-${file.path}`">
-                  <span>{{ file.path }}</span><small>{{ fileSize(file.size) }}</small>
+                <li v-for="file in group.files.slice(0, 5)" :key="`f-${group.stage_dir}-${file.path}`" class="doc-file-row">
+                  <span class="doc-file-icon" aria-hidden><svg viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2h7l5 5v13H6z"/><path d="M13 2v6h6"/></svg></span>
+                  <span class="doc-file-path">{{ file.path }}</span><small>{{ fileSize(file.size) }}</small>
                 </li>
               </ul>
             </article>
@@ -220,7 +228,7 @@ function runtimeLabel(status?: string): string {
     <aside class="card dev-info">
       <header>
         <h2>项目概览</h2>
-        <span class="pill-badge badge-neutral">{{ workspaceStatus(project.workspace_root) }}</span>
+        <span class="pill-badge badge-ok">{{ project.docs_independent_of_git ? '独立文档目录 · 不入Git' : workspaceStatus(project.workspace_root) }}</span>
       </header>
 
       <article class="info-block">
@@ -234,6 +242,8 @@ function runtimeLabel(status?: string): string {
           <div><dt>前端</dt><dd>{{ environment?.frontend_type || 'Vue3' }} · {{ environment?.frontend_stack || '尚未配置' }}</dd></div>
           <div><dt>后端</dt><dd>{{ environment?.backend_type || 'FastAPI' }} · {{ environment?.backend_stack || '尚未配置' }}</dd></div>
           <div><dt>数据库</dt><dd>{{ environment?.database_kind || '尚未配置' }}</dd></div>
+          <div><dt>代码目录</dt><dd>{{ workspaceStatus(project.workspace_root) }}</dd></div>
+          <div><dt>文档目录</dt><dd>{{ project.docs_root ? (project.docs_independent_of_git ? '独立文档库已初始化 · 不入 Git' : '项目内文档目录') : '尚未初始化' }}</dd></div>
           <div><dt>运行约束</dt><dd>{{ environment?.constraints_md || '未填写' }}</dd></div>
         </dl>
       </article>
@@ -292,22 +302,34 @@ function runtimeLabel(status?: string): string {
   min-width: 0;
   align-items: center;
   justify-content: space-between;
-  gap: .55rem;
+  gap: clamp(.65rem, 1.5vw, .85rem);
 }
 
 .explorer-switch {
   display: flex;
   min-width: 0;
-  gap: .5rem;
+  gap: clamp(.55rem, 1.2vw, .7rem);
 }
 
 .explorer-switch > button {
-  min-height: 36px;
-  padding: .32rem .65rem;
-  border-radius: .45rem;
+  min-height: 38px;
+  padding: .35rem clamp(.65rem, 1.6vw, .85rem);
+  border-radius: .55rem;
   border: 1px solid var(--line);
   background: transparent;
   color: var(--muted);
+  transition:
+    border-color .18s ease,
+    background-color .2s ease,
+    color .15s ease,
+    transform .14s ease;
+}
+
+.explorer-switch > button:hover {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--ink);
+  transform: translateY(-1px);
 }
 
 .explorer-switch > button.active {
@@ -318,10 +340,10 @@ function runtimeLabel(status?: string): string {
 
 .explorer-path {
   display: flex;
-  gap: .5rem;
+  gap: clamp(.7rem, 1.6vw, .9rem);
   align-items: center;
-  padding-bottom: clamp(.45rem, 1.2vw, .65rem);
-  margin-top: clamp(.55rem, 1.4vw, .75rem);
+  padding-bottom: clamp(.55rem, 1.2vw, .75rem);
+  margin-top: clamp(.65rem, 1.5vw, .85rem);
   border-bottom: 1px solid var(--line);
 }
 
@@ -330,10 +352,24 @@ function runtimeLabel(status?: string): string {
   overflow-wrap: anywhere;
 }
 
+.explorer-path .btn {
+  min-height: 36px;
+  padding-inline: clamp(.62rem, 1.4vw, .78rem);
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.explorer-path .btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  transform: translateY(-1px);
+}
+
 .dev-file-list,
 .dev-doc-groups {
   flex: 1 0 auto;
-  margin-top: .5rem;
+  margin-top: clamp(.5rem, 1.2vw, .65rem);
 }
 
 .dev-file-preview {
@@ -345,25 +381,85 @@ function runtimeLabel(status?: string): string {
   display: flex;
   min-width: 0;
   flex-direction: column;
+  gap: clamp(.45rem, 1.2vw, .65rem);
 }
 
 .dev-doc-group {
-  display: grid;
-  gap: .35rem .55rem;
-  padding: clamp(.45rem, 1.2vw, .65rem);
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: .45rem;
+  padding-bottom: clamp(.35rem, 1vw, .55rem);
   border-bottom: 1px solid var(--line);
 }
 
-.dev-doc-files {
-  grid-column: span 2;
-  margin: .35rem 0 0;
-  padding-left: .9rem;
+.dev-doc-group > header {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: clamp(.55rem, 1.2vw, .7rem);
 }
 
-.dev-doc-files li {
+.doc-folder-icon,
+.doc-file-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 22px;
+  border-radius: .45rem;
+  background: var(--accent-wash);
+  color: var(--accent-strong);
+}
+
+.doc-folder-icon svg { width: 15px; height: 13px; }
+.doc-file-icon {
+  width: 20px;
+  height: 18px;
+  background: transparent;
+}
+.doc-file-icon svg { width: 13px; height: 12px; color: var(--muted); }
+
+.dev-doc-group > header strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dev-doc-group > header .pill-badge {
+  margin-left: auto;
+}
+
+.dev-doc-files {
+  min-width: 0;
+  margin: .35rem 0 0;
+  padding-left: clamp(.8rem, 1.6vw, 1.05rem);
+}
+
+.doc-file-row {
   display: flex;
-  justify-content: space-between;
-  gap: .55rem;
+  min-width: 0;
+  align-items: center;
+  gap: clamp(.55rem, 1.2vw, .7rem);
+  padding-block: .18rem;
+}
+
+.doc-file-row:hover {
+  color: var(--ink);
+}
+
+.doc-file-path {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: clamp(.68rem, 1.5vw, .78rem);
+  line-height: 1.35;
+}
+
+.doc-file-row small {
+  flex: none;
+  color: var(--muted);
 }
 
 .dev-chat-column {
@@ -371,9 +467,9 @@ function runtimeLabel(status?: string): string {
   min-width: 0;
   align-items: stretch;
   padding: clamp(.45rem, 1.2vw, .65rem);
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: clamp(.55rem, 1.2vw, .75rem);
-  background: var(--surface-2);
+  background: transparent;
 }
 
 .dev-info > header {
@@ -393,7 +489,25 @@ function runtimeLabel(status?: string): string {
 
 .dev-meta {
   display: grid;
-  gap: .55rem;
+  gap: clamp(.65rem, 1.4vw, .8rem);
+}
+
+.dev-meta > div {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: clamp(.55rem, 1.2vw, .7rem);
+}
+
+.dev-meta dt {
+  flex: none;
+  width: clamp(3.8rem, 9vw, 4.6rem);
+  color: var(--muted);
+}
+
+.dev-meta dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .dev-runtime-row {
@@ -401,7 +515,7 @@ function runtimeLabel(status?: string): string {
   min-width: 0;
   align-items: center;
   justify-content: space-between;
-  gap: .45rem;
+  gap: clamp(.65rem, 1.4vw, .85rem);
 }
 
 @media (min-width: 768px) {

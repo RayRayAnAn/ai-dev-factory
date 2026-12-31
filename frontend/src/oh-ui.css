@@ -396,7 +396,7 @@ textarea {
   display: flex;
   align-items: end;
   justify-content: space-between;
-  gap: .5rem;
+  gap: clamp(.55rem, 1.2vw, .72rem);
 }
 
 .oh-chat-input {
@@ -423,8 +423,8 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: .5rem;
-  padding-top: .25rem;
+  gap: clamp(.55rem, 1.2vw, .78rem);
+  padding-top: .28rem;
 }
 
 .oh-toolbar-left,
@@ -432,22 +432,32 @@ textarea {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: .18rem;
+  gap: clamp(.5rem, 1vw, .75rem);
 }
 
 .oh-icon-button {
-  width: 28px;
-  height: 28px; /* exact OpenHands size-7 square */
+  flex: none;
+  width: 32px;
+  height: 34px;
   padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
+  border: 1px solid rgba(255, 253, 252, .13);
+  border-radius: .52rem;
+  background: #282828;
   color: #979797;
+  transition:
+    border-color .18s ease,
+    background-color .2s ease,
+    color .15s ease,
+    box-shadow .22s ease,
+    transform .14s ease;
 }
 
 .oh-icon-button:hover {
+  border-color: rgba(255, 253, 252, .28);
   color: #ffffff;
   background: rgba(255, 253, 252, .08);
+  box-shadow: 0 .18rem .55rem rgba(255, 253, 252, .1);
+  transform: translateY(-1px);
 }
 
 .oh-icon-button:disabled {
@@ -458,42 +468,60 @@ textarea {
 .oh-icon-button svg { width: 1rem; height: .875rem; }
 
 .oh-send-button {
-  width: 28px;
-  height: 28px; /* exact OpenHands size-7 square */
+  flex: none;
+  width: 34px;
+  height: 36px;
   padding: 0;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  background: #f7f7f7;
+  border: 1px solid #313131;
+  border-radius: .52rem;
+  background: linear-gradient(145deg, #fbfaf7, #d8cfbe);
   color: #181818;
+  box-shadow: 0 .18rem .55rem rgba(255, 253, 252, .12);
+  transition:
+    background-color .2s ease,
+    box-shadow .22s ease,
+    transform .14s ease;
 }
 
 .oh-send-button svg { width: 1rem; height: .875rem; stroke-width: 2.2; }
 
-.oh-send-button:hover { opacity: .85; }
-.oh-send-button:disabled { background: rgba(255, 253, 252, .08); color: #737373; }
+.oh-send-button:hover {
+  opacity: .92;
+  box-shadow: 0 .26rem .72rem rgba(255, 253, 252, .18);
+  transform: translateY(-1px) scale(1.02);
+}
+
+.oh-send-button:disabled { background: rgba(255, 253, 252, .08); color: #737373; transform:none; box-shadow:none; }
 
 .oh-spin { animation: oh-spin 1s linear infinite; }
 @keyframes oh-spin { to { transform: rotate(360deg); } }
 
 .oh-pill {
   display: inline-flex;
-  height: 28px;
+  flex: none;
+  height: 32px;
   min-width: 0;
   max-width: 10rem;
   align-items: center;
-  gap: .35rem;
-  padding-inline: .5rem;
-  border: 1px solid transparent;
+  gap: .38rem;
+  padding-inline: clamp(.52rem, 1.2vw, .68rem);
+  border: 1px solid rgba(255, 253, 252, .13);
   border-radius: 100px;
   background: transparent;
   color: #ececec;
   font-size: .75rem;
+  transition:
+    border-color .18s ease,
+    background-color .2s ease,
+    color .15s ease,
+    transform .14s ease;
 }
 
 .oh-pill:hover,
 .oh-pill.open {
-  border-color: #313131;
+  border-color: rgba(255, 253, 252, .28);
   background: rgba(255, 253, 252, .08);
+  transform: translateY(-1px);
 }
 
 .oh-pill svg,
@@ -506,35 +534,42 @@ textarea {
   display: flex;
   min-width: 0;
   flex-wrap: wrap;
-  gap: .45rem;
-  margin-top: .62rem;
+  gap: clamp(.55rem, 1.2vw, .72rem);
+  margin-top: .68rem;
 }
 
 .oh-chip {
   display: inline-flex;
+  flex: none;
   min-width: 0;
   max-width: 13rem;
-  height: 24px;
+  height: 28px;
   align-items: center;
-  gap: .35rem;
-  padding-inline: .62rem;
-  border: 1px solid #313131;
+  gap: .4rem;
+  padding-inline: clamp(.62rem, 1.5vw, .78rem);
+  border: 1px solid rgba(255, 253, 252, .13);
   border-radius: 100px;
   background: transparent;
   color: #979797;
   font-size: .75rem;
+  transition:
+    border-color .18s ease,
+    background-color .2s ease,
+    color .15s ease,
+    transform .14s ease;
 }
 
 .oh-chip.selected {
-  border-color: transparent;
+  border-color: rgba(255, 253, 252, .2);
   background: rgba(255, 253, 252, .08);
   color: #f7f7f7;
 }
 
 .oh-chip:hover {
-  border-color: #404040;
+  border-color: rgba(255, 253, 252, .3);
   background: rgba(255, 253, 252, .08);
   color: #ffffff;
+  transform: translateY(-1px);
 }
 
 .oh-chip strong {

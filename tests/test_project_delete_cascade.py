@@ -21,6 +21,7 @@ def test_hard_project_delete_cascades_workspace_and_db(client, tmp_path, monkeyp
     if not Path(_hermes_bin()).exists():
         pytest.skip("Hermes CLI unavailable on hosted CI")
     monkeypatch.setenv("PROJECT_BASE_ROOT", str(tmp_path / "projects"))
+    monkeypatch.setenv("PROJECT_DOCS_BASE_ROOT", str(tmp_path / "project-docs"))
     account = _register(client, "hard-delete-owner", "Hard Delete")
     project_response = client.post(
         "/api/projects",
@@ -29,7 +30,8 @@ def test_hard_project_delete_cascades_workspace_and_db(client, tmp_path, monkeyp
     assert project_response.status_code == 201, project_response.text
     project = project_response.json()
     root = Path(project["workspace_root"])
-    assert (root / "docs" / "00立项阶段" / "README.md").exists()
+    docs = Path(project["docs_root"])
+    assert (docs / "00立项阶段" / "README.md").exists()
 
     leader = client.post(
         "/api/agents",
@@ -67,6 +69,8 @@ def test_hard_project_delete_cascades_workspace_and_db(client, tmp_path, monkeyp
     assert body["status"] == "hard_deleted"
     assert body["removed_workspace_files"] is True
     assert not root.exists()
+    assert body.get("removed_docs_files") is True
+    assert not docs.exists()
     counts = body["db_deleted_counts"]
     assert counts["agent_profile"] == 1
     assert counts["feature"] == 1

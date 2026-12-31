@@ -563,7 +563,7 @@ async function createProject() {
 
 .branch-row {
   display: flex;
-  gap: .55rem;
+  gap: clamp(.75rem, 1.6vw, .9rem);
   align-items: stretch;
 }
 
@@ -580,8 +580,8 @@ async function createProject() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: .75rem;
-  margin-top: clamp(.85rem, 2vw, 1.15rem);
+  gap: clamp(.95rem, 2vw, 1.15rem);
+  margin-top: clamp(.85rem, 2vw, 1.25rem);
 }
 
 .step-note {
@@ -598,7 +598,7 @@ async function createProject() {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: .75rem;
+  gap: clamp(.85rem, 1.8vw, 1.05rem);
 }
 
 .team-head h3,
@@ -620,8 +620,8 @@ async function createProject() {
   display: grid;
   min-width: 0;
   align-items: center;
-  gap: .55rem;
-  padding: clamp(.6rem, 1.5vw, .78rem);
+  gap: clamp(.65rem, 1.4vw, .85rem);
+  padding: clamp(.62rem, 1.5vw, .82rem);
   grid-template-columns: auto minmax(0, 1fr) auto auto;
 }
 
@@ -712,6 +712,21 @@ async function createProject() {
 
   .branch-row {
     flex-direction: column;
+  }
+}
+
+@media (min-width: 768px) {
+  .project-wizard {
+    max-height: calc(100svh - 15.25rem);
+    overflow-y: auto;
+  }
+
+  .wizard-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding-block: clamp(.65rem, 1.4vw, .8rem);
+    background: var(--surface-2);
   }
 }
 </style>

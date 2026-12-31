@@ -24,6 +24,7 @@ def _create_owned_project(client, slug: str):
 
 def test_account_owned_project_auto_directory_and_docs(client, tmp_path, monkeypatch):
     monkeypatch.setenv("PROJECT_BASE_ROOT", str(tmp_path / "projects"))
+    monkeypatch.setenv("PROJECT_DOCS_BASE_ROOT", str(tmp_path / "project-docs"))
     account = _register(client, "project-owner", "项目主")
     project = _create_owned_project(client, "auto-dir-project")
 
@@ -34,8 +35,9 @@ def test_account_owned_project_auto_directory_and_docs(client, tmp_path, monkeyp
     init = project["workspace_init"]
     assert init["status"] == "bootstrapped"
     assert init["copied_files"] == 38
-    docs = root / "docs"
+    docs = Path(project["docs_root"])
     assert (docs / "00立项阶段" / "README.md").exists()
+    assert not docs.is_relative_to(root)
     tree = client.get(f"/api/projects/{project['id']}/docs-tree")
     assert tree.status_code == 200
     assert tree.json()["file_count"] == 38
@@ -43,6 +45,7 @@ def test_account_owned_project_auto_directory_and_docs(client, tmp_path, monkeyp
 
 def test_cross_account_project_404_and_scoped_list(client, tmp_path, monkeypatch):
     monkeypatch.setenv("PROJECT_BASE_ROOT", str(tmp_path / "projects"))
+    monkeypatch.setenv("PROJECT_DOCS_BASE_ROOT", str(tmp_path / "project-docs"))
     a = _register(client, "scope-a", "Scope A")
     created = _create_owned_project(client, "private-project-a")
 
@@ -74,6 +77,7 @@ def test_legacy_project_hidden_from_logged_account(client, project):
 
 def test_account_owned_project_rejects_outside_root(client, tmp_path, monkeypatch):
     monkeypatch.setenv("PROJECT_BASE_ROOT", str(tmp_path / "projects"))
+    monkeypatch.setenv("PROJECT_DOCS_BASE_ROOT", str(tmp_path / "project-docs"))
     _register(client, "root-guard", "Root Guard")
     response = client.post(
         "/api/projects",

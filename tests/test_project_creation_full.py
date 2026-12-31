@@ -18,6 +18,7 @@ def _register(client):
 def test_full_project_creation_atomic_default_pm_and_env(client, monkeypatch, tmp_path):
     base = tmp_path / "projects"
     monkeypatch.setenv("PROJECT_BASE_ROOT", str(base))
+    monkeypatch.setenv("PROJECT_DOCS_BASE_ROOT", str(tmp_path / "project-docs"))
     account = _register(client)
     payload = {
         "name": "Full Project",
@@ -70,7 +71,11 @@ def test_full_project_creation_atomic_default_pm_and_env(client, monkeypatch, tm
     assert any(item["leader_flag"] and item["role_code"] == "product-manager" for item in body["team"]["items"])
     workspace = Path(body["workspace_root"]).resolve()
     assert workspace.is_relative_to((base / str(account["id"])).resolve())
-    assert (workspace / "docs").is_dir()
+    docs = Path(body["docs_root"]).resolve()
+    assert docs.is_relative_to((tmp_path / "project-docs" / str(account["id"])).resolve())
+    assert (docs / "00立项阶段" / "README.md").exists()
+    assert not docs.is_relative_to(workspace)
+    assert (workspace / "README.md").is_file()
 
     env = client.get(f"/api/projects/{project_id}/environment")
     assert env.status_code == 200 and env.json()["db_password_env"] == "APP_DB_PASSWORD_ENV"

@@ -37,7 +37,12 @@ from app.models import (
     TaskArtifact,
 )
 from app.hermes_lifecycle import remove_project_hermes_state
-from app.routers.project_docs import copy_lifecycle_into_root
+from app.routers.project_docs import (
+    copy_lifecycle_into_root,
+    copy_lifecycle_into_docs,
+    docs_dir_for_project,
+    initialize_project_code_root,
+)
 from app.routers.role_templates import _seed_defaults
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
@@ -49,12 +54,15 @@ def project_base_root() -> Path:
 
 
 def serialize_project(project: Project) -> dict:
+    docs_path = docs_dir_for_project(project)
     return {
         "id": project.id,
         "name": project.name,
         "slug": project.slug,
         "owner_account_id": project.owner_account_id,
         "workspace_root": project.workspace_root,
+        "docs_root": str(docs_path),
+        "docs_independent_of_git": not docs_path.is_relative_to(Path(project.workspace_root).resolve()),
         "repo_owner": project.repo_owner or None,
         "repo_name": project.repo_name or None,
         "default_branch": project.default_branch,
@@ -257,7 +265,13 @@ def create_project_full(payload: ProjectFullCreate, request: Request, session: S
         session.rollback()
         raise HTTPException(status_code=409, detail="项目或团队成员标识冲突") from None
     session.refresh(project)
-    init_info = copy_lifecycle_into_root(Path(project.workspace_root).resolve())
+    code_init = initialize_project_code_root(Path(project.workspace_root).resolve(), project.name)
+    docs_init = copy_lifecycle_into_docs(docs_dir_for_project(project))
+    init_info = {
+        **docs_init,
+        "code_root": str(code_init["code_root"]),
+        "readme_status": code_init["status"],
+    }
     body = serialize_project(project)
     body["environment"] = serialize_environment(session.exec(
         select(ProjectEnvironment).where(ProjectEnvironment.project_id == project.id)
@@ -364,7 +378,13 @@ def create_project(payload: ProjectCreate, request: Request, session: Session = 
         raise HTTPException(status_code=409, detail="slug 已存在")
     session.refresh(project)
     if account is not None:
-        init_info = copy_lifecycle_into_root(Path(project.workspace_root).resolve())
+        code_init = initialize_project_code_root(Path(project.workspace_root).resolve(), project.name)
+        docs_init = copy_lifecycle_into_docs(docs_dir_for_project(project))
+        init_info = {
+            **docs_init,
+            "code_root": str(code_init["code_root"]),
+            "readme_status": code_init["status"],
+        }
     body = serialize_project(project)
     if init_info is not None:
         body["workspace_init"] = init_info
@@ -492,6 +512,7 @@ def delete_project(
     if expected != project.slug:
         raise HTTPException(status_code=409, detail="delete_confirmation_required")
     root = Path(project.workspace_root).expanduser().resolve()
+    docs_path = docs_dir_for_project(project)
     base = project_base_root()
     if not root.is_relative_to(base) or root == base:
         raise HTTPException(status_code=403, detail="delete_outside_project_base")
@@ -502,6 +523,10 @@ def delete_project(
     if root.is_dir():
         shutil.rmtree(root)
         removed_workspace = True
+    removed_docs = False
+    if docs_path.is_dir() and not docs_path.is_relative_to(root):
+        shutil.rmtree(docs_path)
+        removed_docs = True
 
     feature_ids = [
         row.id for row in session.exec(
@@ -543,7 +568,9 @@ def delete_project(
         "status": "hard_deleted",
         "deleted": project_id,
         "workspace_root": str(root),
+        "docs_root": str(docs_path),
         "removed_workspace_files": removed_workspace,
+        "removed_docs_files": removed_docs,
         "db_deleted_counts": counts,
         "hermes_cascade": hermes_cascade,
     }

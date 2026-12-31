@@ -15,7 +15,7 @@ def test_remote_branches_from_real_local_bare_repo(client, tmp_path):
     assert reg.status_code == 201, reg.text
     source = tmp_path / "source"
     source.mkdir()
-    _git(source, "init")
+    _git(source, "init", "--initial-branch=main")
     _git(source, "-c", "user.name=Test User", "-c", "user.email=test@example.com",
          "commit", "--allow-empty", "-m", "initial")
     _git(source, "branch", "dev-review")

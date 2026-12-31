@@ -68,10 +68,10 @@ watch(() => route.path, async (path) => {
         <span class="brand-mark">AD</span>
         <span class="brand-text">
           <strong>AI Dev Factory</strong>
-          <small class="brand-sub">ACCESS CONTROL PLANE</small>
+          <small class="brand-sub">本地账号入口</small>
         </span>
       </RouterLink>
-      <span class="auth-kicker">SIGN IN · REGISTER</span>
+      <span class="auth-kicker">账号登录</span>
     </header>
     <main class="auth-main">
       <RouterView />
@@ -84,7 +84,7 @@ watch(() => route.path, async (path) => {
         <span class="brand-mark">AD</span>
         <span class="brand-text">
           <strong>AI Dev Factory</strong>
-          <small class="brand-sub">LOCAL CONTROL PLANE</small>
+          <small class="brand-sub">本地开发控制台</small>
         </span>
       </RouterLink>
 

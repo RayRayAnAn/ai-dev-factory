@@ -83,8 +83,7 @@ const projectStats = computed(() => {
 <template>
   <section class="page-head">
     <div>
-      <p class="kicker">PROJECT NEXT STEP</p>
-      <h1>当前项目下一步</h1>
+      <h1>项目总览与下一步</h1>
     </div>
   </section>
 
@@ -134,14 +133,15 @@ const projectStats = computed(() => {
         <span>{{ store.health?.status ?? '读取中' }}</span>
       </header>
       <footer class="card-foot">
-        <RouterLink to="/settings" class="btn btn-ghost">设置与全部入口</RouterLink>
+        <RouterLink to="/settings" class="btn btn-ghost">全部入口</RouterLink>
         <a href="/docs-site/guide/index.html" target="_blank" rel="noreferrer" class="btn btn-ghost">使用指南</a>
       </footer>
     </article>
   </template>
 
-  <article v-else class="card empty-state">
+  <article v-else class="card empty-state project-empty">
     <strong>还没有项目</strong>
+    <p class="muted">工作台还没有可见项目。先新建一个项目；再进 IDE 创建团队、绑定看板后，Chat才可用。</p>
     <RouterLink to="/projects" class="btn btn-primary">新建第一个项目</RouterLink>
   </article>
 </template>
